@@ -3,13 +3,13 @@
 [ext_resource type="Script" uid="uid://13y5gxuxplx4" path="res://scripts/ui/main.gd" id="1_ui"]
 [ext_resource type="Script" uid="uid://cwb3i8661dyg3" path="res://scripts/network/net_bridge.gd" id="2_net"]
 [ext_resource type="Script" uid="uid://cxatrsesl37eg" path="res://scripts/session/game_session.gd" id="3_session"]
-[ext_resource type="PackedScene" path="res://scenes/ui/match_view.tscn" id="4_match"]
-[ext_resource type="PackedScene" path="res://scenes/ui/mode_menu.tscn" id="5_menu"]
+[ext_resource type="PackedScene" uid="uid://ky661k0wxs7n" path="res://scenes/ui/match_view.tscn" id="4_match"]
+[ext_resource type="PackedScene" uid="uid://btk0fpkcd5rcp" path="res://scenes/ui/mode_menu.tscn" id="5_menu"]
 [ext_resource type="Script" uid="uid://cqrc0bp7kkcn1" path="res://scripts/core/economy_settings.gd" id="6_economy"]
-[ext_resource type="Theme" path="res://ui/editorial_theme.tres" id="7_theme"]
-[ext_resource type="Script" path="res://scripts/ui/editorial_paper.gd" id="8_paper"]
-[ext_resource type="Script" path="res://scripts/ui/editorial_box.gd" id="9_box"]
-[ext_resource type="Script" path="res://scripts/ui/editorial_hotline.gd" id="10_hotline"]
+[ext_resource type="Theme" uid="uid://daj6mxbdagpdl" path="res://ui/editorial_theme.tres" id="7_theme"]
+[ext_resource type="Script" uid="uid://dood2nf0y4a72" path="res://scripts/ui/editorial_paper.gd" id="8_paper"]
+[ext_resource type="Script" uid="uid://dmx8g3c5e6l8b" path="res://scripts/ui/editorial_box.gd" id="9_box"]
+[ext_resource type="Script" uid="uid://dlcft2epj10pi" path="res://scripts/ui/editorial_hotline.gd" id="10_hotline"]
 
 [sub_resource type="Resource" id="Resource_economy"]
 script = ExtResource("6_economy")
@@ -23,6 +23,36 @@ subpixel_positioning = 0
 font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
 font_weight = 700
 subpixel_positioning = 0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_choun"]
+content_margin_left = 30.0
+content_margin_top = 26.0
+content_margin_right = 30.0
+content_margin_bottom = 26.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ya4ey"]
+content_margin_left = 28.0
+content_margin_top = 26.0
+content_margin_right = 28.0
+content_margin_bottom = 26.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_eb6dy"]
+content_margin_left = 28.0
+content_margin_top = 26.0
+content_margin_right = 28.0
+content_margin_bottom = 26.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_trceg"]
+content_margin_left = 26.0
+content_margin_top = 22.0
+content_margin_right = 26.0
+content_margin_bottom = 22.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_a8y0u"]
+content_margin_left = 24.0
+content_margin_top = 22.0
+content_margin_right = 24.0
+content_margin_bottom = 22.0
 
 [node name="Main" type="Control" unique_id=1262157716]
 layout_mode = 3
@@ -52,10 +82,10 @@ mouse_filter = 2
 script = ExtResource("8_paper")
 
 [node name="ModeMenu" parent="." unique_id=1223306581 instance=ExtResource("5_menu")]
-visible = false
 layout_mode = 1
 
 [node name="Margin" type="MarginContainer" parent="." unique_id=921144378]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -71,7 +101,7 @@ theme_override_constants/margin_bottom = 44
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Masthead" type="HBoxContainer" parent="Margin/Layout"]
+[node name="Masthead" type="HBoxContainer" parent="Margin/Layout" unique_id=2080250187]
 layout_mode = 2
 theme_override_constants/separation = 14
 
@@ -82,7 +112,7 @@ theme_override_fonts/font = SubResource("EditorialSerif")
 theme_override_font_sizes/font_size = 26
 text = "TURN · LAST SPIN"
 
-[node name="StageBadge" type="Label" parent="Margin/Layout/Masthead"]
+[node name="StageBadge" type="Label" parent="Margin/Layout/Masthead" unique_id=1074002720]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
@@ -91,14 +121,13 @@ theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 13
 text = "♦  专服接线台"
 
-[node name="Spacer" type="Control" parent="Margin/Layout/Masthead"]
+[node name="Spacer" type="Control" parent="Margin/Layout/Masthead" unique_id=1968011289]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="PeerMeta" type="Label" parent="Margin/Layout/Masthead"]
+[node name="PeerMeta" type="Label" parent="Margin/Layout/Masthead" unique_id=292877799]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 12
@@ -113,14 +142,14 @@ theme_type_variation = &"GhostButton"
 theme_override_font_sizes/font_size = 14
 text = "←  返回主菜单"
 
-[node name="HeaderRule" type="HSeparator" parent="Margin/Layout"]
+[node name="HeaderRule" type="HSeparator" parent="Margin/Layout" unique_id=1466266857]
 layout_mode = 2
 
-[node name="StatusRibbon" type="HBoxContainer" parent="Margin/Layout"]
+[node name="StatusRibbon" type="HBoxContainer" parent="Margin/Layout" unique_id=44896070]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="StatusPrefix" type="Label" parent="Margin/Layout/StatusRibbon"]
+[node name="StatusPrefix" type="Label" parent="Margin/Layout/StatusRibbon" unique_id=1130784591]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
@@ -137,12 +166,12 @@ theme_override_font_sizes/font_size = 14
 text = "等待连接专服。"
 autowrap_mode = 3
 
-[node name="StageArea" type="Control" parent="Margin/Layout"]
+[node name="StageArea" type="Control" parent="Margin/Layout" unique_id=236287001]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="ConnectStage" type="CenterContainer" parent="Margin/Layout/StageArea"]
+[node name="ConnectStage" type="CenterContainer" parent="Margin/Layout/StageArea" unique_id=1388378977]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -151,36 +180,38 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="ConnectCard" type="PanelContainer" parent="Margin/Layout/StageArea/ConnectStage"]
+[node name="ConnectCard" type="PanelContainer" parent="Margin/Layout/StageArea/ConnectStage" unique_id=420798583]
 custom_minimum_size = Vector2(540, 0)
 layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_choun")
 script = ExtResource("9_box")
 ink_seed = 23
 double_frame = true
 padding_h = 30
 padding_v = 26
 
-[node name="Body" type="VBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard"]
+[node name="Body" type="VBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard" unique_id=403485510]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Eyebrow" type="Label" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body"]
+[node name="Eyebrow" type="Label" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body" unique_id=1364379630]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 11
 text = "HOTLINE TERMINAL  ·  PROTOCOL v4"
 
-[node name="Title" type="Label" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body"]
+[node name="Title" type="Label" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body" unique_id=1581572603]
 layout_mode = 2
 theme_override_fonts/font = SubResource("EditorialSerif")
 theme_override_font_sizes/font_size = 26
 text = "接入圆桌专服"
 
-[node name="HotlineArt" type="Control" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body"]
+[node name="HotlineArt" type="Control" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body" unique_id=930616112]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 72)
+custom_minimum_size = Vector2(280, 68)
 layout_mode = 2
+mouse_filter = 2
 script = ExtResource("10_hotline")
 
 [node name="ConnectionRow" type="HBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body" unique_id=1602670424]
@@ -188,7 +219,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="AddrCol" type="VBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body/ConnectionRow"]
+[node name="AddrCol" type="VBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body/ConnectionRow" unique_id=751779712]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 5
@@ -208,7 +239,7 @@ theme_override_font_sizes/font_size = 15
 text = "127.0.0.1"
 placeholder_text = "wss://... 或 127.0.0.1"
 
-[node name="PortCol" type="VBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body/ConnectionRow"]
+[node name="PortCol" type="VBoxContainer" parent="Margin/Layout/StageArea/ConnectStage/ConnectCard/Body/ConnectionRow" unique_id=408729900]
 layout_mode = 2
 theme_override_constants/separation = 5
 
@@ -243,7 +274,7 @@ theme_type_variation = &"InkButton"
 theme_override_font_sizes/font_size = 17
 text = "♦   连接专服"
 
-[node name="DispatchStage" type="CenterContainer" parent="Margin/Layout/StageArea"]
+[node name="DispatchStage" type="CenterContainer" parent="Margin/Layout/StageArea" unique_id=43001559]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -253,42 +284,43 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="DispatchWrap" type="VBoxContainer" parent="Margin/Layout/StageArea/DispatchStage"]
+[node name="DispatchWrap" type="VBoxContainer" parent="Margin/Layout/StageArea/DispatchStage" unique_id=1428388780]
 custom_minimum_size = Vector2(780, 0)
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="Cards" type="HBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap"]
+[node name="Cards" type="HBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap" unique_id=561025688]
 layout_mode = 2
 theme_override_constants/separation = 28
 
-[node name="CreateCard" type="PanelContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards"]
+[node name="CreateCard" type="PanelContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards" unique_id=435805714]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxEmpty_ya4ey")
 script = ExtResource("9_box")
 ink_seed = 31
 double_frame = true
 padding_h = 28
 padding_v = 26
 
-[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard"]
+[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard" unique_id=263777780]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Index" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox"]
+[node name="Index" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox" unique_id=1013926087]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 12
 text = "01  ♦  HOST A TABLE"
 
-[node name="Title" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox"]
+[node name="Title" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox" unique_id=1142544072]
 layout_mode = 2
 theme_override_fonts/font = SubResource("EditorialSerif")
 theme_override_font_sizes/font_size = 24
 text = "创建新房间"
 
-[node name="Desc" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox"]
+[node name="Desc" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox" unique_id=1977435687]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
@@ -296,7 +328,7 @@ theme_override_font_sizes/font_size = 13
 text = "担任本桌房主，自动签发 6 位暗码。可设定经典或贪婪议程，最多容纳 12 位代表。"
 autowrap_mode = 3
 
-[node name="CreateRoomButton" type="Button" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox"]
+[node name="CreateRoomButton" type="Button" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/CreateCard/VBox" unique_id=112540981]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
@@ -305,33 +337,34 @@ theme_type_variation = &"InkButton"
 theme_override_font_sizes/font_size = 16
 text = "♦   签发暗码并建房"
 
-[node name="JoinCard" type="PanelContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards"]
+[node name="JoinCard" type="PanelContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards" unique_id=1667095368]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxEmpty_eb6dy")
 script = ExtResource("9_box")
 ink_seed = 47
 double_frame = true
 padding_h = 28
 padding_v = 26
 
-[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard"]
+[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard" unique_id=1727925541]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Index" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard/VBox"]
+[node name="Index" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard/VBox" unique_id=145341838]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 12
 text = "02  ♦  JOIN BY CODE"
 
-[node name="Title" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard/VBox"]
+[node name="Title" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard/VBox" unique_id=1632937427]
 layout_mode = 2
 theme_override_fonts/font = SubResource("EditorialSerif")
 theme_override_font_sizes/font_size = 24
 text = "凭暗码入席"
 
-[node name="Desc" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard/VBox"]
+[node name="Desc" type="Label" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/Cards/JoinCard/VBox" unique_id=1392936188]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_font_sizes/font_size = 13
@@ -357,11 +390,11 @@ theme_type_variation = &"CrimsonButton"
 theme_override_font_sizes/font_size = 16
 text = "加入房间"
 
-[node name="DisconnectRow" type="HBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap"]
+[node name="DisconnectRow" type="HBoxContainer" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap" unique_id=1336095491]
 layout_mode = 2
 alignment = 1
 
-[node name="DisconnectButton" type="Button" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/DisconnectRow"]
+[node name="DisconnectButton" type="Button" parent="Margin/Layout/StageArea/DispatchStage/DispatchWrap/DisconnectRow" unique_id=1771966785]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_default_cursor_shape = 2
@@ -380,36 +413,37 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 26
 
-[node name="RosterPanel" type="PanelContainer" parent="Margin/Layout/StageArea/LobbyBox"]
+[node name="RosterPanel" type="PanelContainer" parent="Margin/Layout/StageArea/LobbyBox" unique_id=497349528]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.45
+theme_override_styles/panel = SubResource("StyleBoxEmpty_trceg")
 script = ExtResource("9_box")
 ink_seed = 59
 double_frame = true
 padding_h = 26
 padding_v = 22
 
-[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel"]
+[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel" unique_id=1678680765]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="RoomHeader" type="HBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox"]
+[node name="RoomHeader" type="HBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox" unique_id=484587817]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="CodeBlock" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader"]
+[node name="CodeBlock" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader" unique_id=1575227345]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="CodeCaption" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader/CodeBlock"]
+[node name="CodeCaption" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader/CodeBlock" unique_id=216745306]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 11
 text = "ROOM CODE // 入会暗码"
 
-[node name="RoomCodeDisplay" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader/CodeBlock"]
+[node name="RoomCodeDisplay" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader/CodeBlock" unique_id=739955265]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
@@ -417,7 +451,7 @@ theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 32
 text = "------"
 
-[node name="CopyCodeButton" type="Button" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader"]
+[node name="CopyCodeButton" type="Button" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader" unique_id=753363091]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(96, 38)
 layout_mode = 2
@@ -426,11 +460,11 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 13
 text = "复制暗码"
 
-[node name="HeaderSpacer" type="Control" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader"]
+[node name="HeaderSpacer" type="Control" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader" unique_id=1463682992]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="SeatCounter" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader"]
+[node name="SeatCounter" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/RoomHeader" unique_id=448027064]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
@@ -439,7 +473,7 @@ theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 14
 text = "0 / 12 席"
 
-[node name="RosterRule" type="HSeparator" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox"]
+[node name="RosterRule" type="HSeparator" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox" unique_id=1879378419]
 layout_mode = 2
 
 [node name="Roster" type="Label" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox" unique_id=1223826888]
@@ -448,38 +482,38 @@ visible = false
 layout_mode = 2
 text = "房间成员"
 
-[node name="MemberScroll" type="ScrollContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox"]
+[node name="MemberScroll" type="ScrollContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox" unique_id=1594359199]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="MemberList" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/MemberScroll"]
+[node name="MemberList" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/RosterPanel/VBox/MemberScroll" unique_id=255487550]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="ProtocolPanel" type="PanelContainer" parent="Margin/Layout/StageArea/LobbyBox"]
+[node name="ProtocolPanel" type="PanelContainer" parent="Margin/Layout/StageArea/LobbyBox" unique_id=445816127]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
+theme_override_styles/panel = SubResource("StyleBoxEmpty_a8y0u")
 script = ExtResource("9_box")
 ink_seed = 73
 padding_h = 24
 padding_v = 22
 
-[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel"]
+[node name="VBox" type="VBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel" unique_id=2063085856]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Eyebrow" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="Eyebrow" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=284984679]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 11
 text = "TABLE PROTOCOL // 本桌议程"
 
-[node name="ModeLabel" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="ModeLabel" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=319451138]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "对局模式"
@@ -490,7 +524,7 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 
-[node name="ModeSummary" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="ModeSummary" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=1896681059]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
@@ -517,7 +551,7 @@ min_value = 1.0
 max_value = 5.0
 value = 1.0
 
-[node name="AdminDivider" type="HSeparator" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="AdminDivider" type="HSeparator" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=1708791176]
 unique_name_in_owner = true
 layout_mode = 2
 
@@ -526,7 +560,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="AdminTitle" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox/MemberAdmin"]
+[node name="AdminTitle" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox/MemberAdmin" unique_id=274969068]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_font_sizes/font_size = 12
@@ -538,7 +572,7 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 
-[node name="AdminButtons" type="HBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox/MemberAdmin"]
+[node name="AdminButtons" type="HBoxContainer" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox/MemberAdmin" unique_id=1827721320]
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -558,14 +592,14 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 13
 text = "移出成员"
 
-[node name="ProtocolSpacer" type="Control" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="ProtocolSpacer" type="Control" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=499616156]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="ActionRule" type="HSeparator" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="ActionRule" type="HSeparator" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=1836169417]
 layout_mode = 2
 
-[node name="StartHint" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox"]
+[node name="StartHint" type="Label" parent="Margin/Layout/StageArea/LobbyBox/ProtocolPanel/VBox" unique_id=744874158]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
