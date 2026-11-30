@@ -3,7 +3,7 @@
 [ext_resource type="Theme" uid="uid://daj6mxbdagpdl" path="res://ui/editorial_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://crff64ngd1csy" path="res://scripts/ui/editorial_card_plate.gd" id="2_plate"]
 [ext_resource type="Texture2D" uid="uid://dooqnryxwl1vq" path="res://assets/ui/hero_roundtable.png" id="3_ngfaj"]
-[ext_resource type="Script" path="res://scripts/ui/editorial_menu_item.gd" id="4_menu_item"]
+[ext_resource type="Script" uid="uid://4d1hgqmd6vu4" path="res://scripts/ui/editorial_menu_item.gd" id="4_menu_item"]
 
 [sub_resource type="SystemFont" id="TypewriterMono"]
 font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
@@ -20,6 +20,14 @@ font_names = PackedStringArray("Georgia", "Cambria", "serif")
 font_italic = true
 font_weight = 700
 subpixel_positioning = 0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_87b4c"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5tvkn"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hmsmh"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_wq4k7"]
 
 [node name="ModeMenu" type="MarginContainer" unique_id=596854765]
 anchors_preset = 15
@@ -88,7 +96,13 @@ theme_override_fonts/font = SubResource("TypewriterMono")
 theme_override_font_sizes/font_size = 11
 text = "[ 2–12 SEATS ]"
 
+[node name="SpringGap3" type="Control" parent="Spread/LeftColumn" unique_id=1348727858]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+mouse_filter = 2
+
 [node name="Tagline" type="Label" parent="Spread/LeftColumn" unique_id=570292850]
+visible = false
 custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
@@ -114,14 +128,16 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+accessibility_name = "在线联机"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_87b4c")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_87b4c")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_87b4c")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_87b4c")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_87b4c")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_87b4c")
 flat = true
 script = ExtResource("4_menu_item")
-index_code = "01"
-title_text = "在线联机"
-english_tag = "ONLINE"
 hover_note = "接入专服，主持会议或凭 6 位暗码入席"
-hover_effect = 0
-title_size = 24
 ink_seed = 19
 mono_font = SubResource("TypewriterMono")
 serif_font = SubResource("MastheadSerif")
@@ -142,6 +158,13 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+accessibility_name = "单机模式"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_5tvkn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_5tvkn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_5tvkn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_5tvkn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_5tvkn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_5tvkn")
 flat = true
 script = ExtResource("4_menu_item")
 index_code = "02"
@@ -149,7 +172,6 @@ title_text = "单机模式"
 english_tag = "LOCAL TABLE"
 hover_note = "单人入座，与冷面自动代表同桌博弈"
 hover_effect = 1
-title_size = 24
 ink_seed = 37
 mono_font = SubResource("TypewriterMono")
 serif_font = SubResource("MastheadSerif")
@@ -192,9 +214,15 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+accessibility_name = "经典模式"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_hmsmh")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_hmsmh")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_hmsmh")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_hmsmh")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_hmsmh")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_hmsmh")
 flat = true
 script = ExtResource("4_menu_item")
-index_code = "01"
 title_text = "经典模式"
 english_tag = "CLASSIC"
 hover_note = "被指中即扣生命，归零离席；留到最后的代表获胜。"
@@ -222,6 +250,13 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+accessibility_name = "贪婪模式"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_wq4k7")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_wq4k7")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_wq4k7")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_wq4k7")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_wq4k7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_wq4k7")
 flat = true
 script = ExtResource("4_menu_item")
 index_code = "02"

@@ -44,6 +44,10 @@ enum HoverEffect {
 	set(v):
 		ink_seed = v
 		queue_redraw()
+@export var dark_surface: bool = false:
+	set(v):
+		dark_surface = v
+		queue_redraw()
 @export var mono_font: Font
 @export var serif_font: Font
 @export_range(0.0, 1.0, 0.05) var editor_preview_hover: float = 0.0:
@@ -151,14 +155,16 @@ func _draw() -> void:
 				_draw_effect_crosshatch_ribbon(t, title_x, base_y, content_end_x, mono)
 
 	# 2. 左侧索引号（常态静谧打字机编号；激活时转为朱红菱形箭头）
+	var primary_ink: Color = Ink.PAPER_CARD if dark_surface else Ink.INK
+	var muted_ink: Color = Color("b6afa2") if dark_surface else Ink.INK_SOFT
 	var left_anchor := Vector2(12.0 + press_shift.x, base_y)
 	if t < 0.85 and not index_code.is_empty():
 		var idx_alpha: float = (1.0 - smoothstep(0.15, 0.85, t)) * (0.42 if disabled else 0.72)
-		Ink.draw_centered_text(self, mono, index_code, left_anchor, 12, Color(Ink.INK_SOFT, idx_alpha))
+		Ink.draw_centered_text(self, mono, index_code, left_anchor, 12, Color(muted_ink, idx_alpha))
 	if t > 0.05:
 		var marker_t: float = smoothstep(0.05, 0.9, t)
 		var diamond_pos := Vector2(12.0 + 7.0 * marker_t + press_shift.x, base_y)
-		var marker_col: Color = Ink.CRIMSON if hover_effect != HoverEffect.HAND_CIRCLE else Ink.INK
+		var marker_col: Color = Ink.CRIMSON if hover_effect != HoverEffect.HAND_CIRCLE else primary_ink
 		var rx: float = 5.2 * marker_t
 		var ry: float = 7.4 * marker_t
 		Ink.draw_diamond(self, diamond_pos, rx, ry, marker_col, true)
@@ -166,14 +172,14 @@ func _draw() -> void:
 			# 圈选特效配一颗极小朱红内芯，呼应黑墨+朱红双色
 			Ink.draw_diamond(self, diamond_pos, rx * 0.45, ry * 0.45, Ink.CRIMSON, true)
 
-	# 3. 主标题文字（高反差纯墨印刷；BRUSH_STRIKE 按下/激活时有凌厉对比）
-	var text_col: Color = Ink.INK
+	# 3. 主标题文字（高反差纯墨印刷；暗底上自动反白为暖象牙）
+	var text_col: Color = primary_ink
 	if disabled:
-		text_col = Color(Ink.INK_SOFT, 0.5)
+		text_col = Color(muted_ink, 0.45)
 	elif hover_effect == HoverEffect.BRUSH_STRIKE and _press_t > 0.2:
 		text_col = Ink.PAPER_CARD
 	elif hover_effect == HoverEffect.RED_UNDERLINE_STAMP:
-		text_col = Ink.INK.lerp(Ink.CRIMSON, t * 0.85)
+		text_col = primary_ink.lerp(Ink.CRIMSON, t * 0.85)
 
 	var baseline_offset: float = (body_font.get_ascent(title_size) - body_font.get_descent(title_size)) * 0.5
 	draw_string(body_font, Vector2(title_x, base_y + baseline_offset), title_text,
@@ -181,8 +187,9 @@ func _draw() -> void:
 
 	# 4. 英文副标（斜杠 + 打字机大写）
 	if not english_tag.is_empty():
-		var slash_col: Color = Color(Ink.CRIMSON if t > 0.35 else Ink.RULE, 0.55 + 0.40 * t)
-		var en_col: Color = Ink.INK_SOFT.lerp(Ink.INK, t * 0.7)
+		var idle_slash: Color = Color(Ink.PAPER_CARD, 0.35) if dark_surface else Ink.RULE
+		var slash_col: Color = Color(Ink.CRIMSON if t > 0.35 else idle_slash, 0.55 + 0.40 * t)
+		var en_col: Color = muted_ink.lerp(primary_ink, t * 0.7)
 		if hover_effect == HoverEffect.BRUSH_STRIKE and _press_t > 0.2:
 			en_col = Ink.PAPER_CARD
 		var en_base: float = base_y + (mono.get_ascent(en_size) - mono.get_descent(en_size)) * 0.5 + 1.0
@@ -194,7 +201,7 @@ func _draw() -> void:
 		var note_alpha: float = smoothstep(0.18, 1.0, t) * 0.88
 		var note_y: float = base_y + float(title_size) * 0.5 + 23.0 - (1.0 - t) * 4.0
 		draw_string(body_font, Vector2(title_x + 1.0, note_y), hover_note,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Ink.INK_SOFT, note_alpha))
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(muted_ink, note_alpha))
 
 func _draw_effect_brush_strike(t: float, x0: float, cy: float, x1: float) -> void:
 	# 不规则朱红油墨/红铅笔快扫笔触 + 干涩蘸水笔出头底线
@@ -205,7 +212,8 @@ func _draw_effect_brush_strike(t: float, x0: float, cy: float, x1: float) -> voi
 	var bot_y: float = cy + 13.0
 	var boil: float = float(_boil_frame - 1) * 0.55
 
-	var fill_col: Color = Color(Ink.CRIMSON, 0.92) if _press_t > 0.2 else Color(Ink.CRIMSON, 0.16 * t)
+	var idle_brush_alpha: float = 0.36 if dark_surface else 0.16
+	var fill_col: Color = Color(Ink.CRIMSON, 0.92) if _press_t > 0.2 else Color(Ink.CRIMSON, idle_brush_alpha * t)
 	var slash_top: float = cy - 16.0 if _press_t > 0.2 else top_y
 	var slash_bot: float = cy + 15.0 if _press_t > 0.2 else bot_y
 
@@ -257,15 +265,17 @@ func _draw_effect_hand_circle(t: float, x0: float, cy: float, x1: float) -> void
 		var py: float = cy + sin(ang) * ry * spiral + jitter_y
 		pts[i] = Vector2(px, py)
 
-	# 极淡纸面暖灰轻扫，衬托圈选焦点但绝不是方框
+	var stroke_base: Color = Ink.PAPER_CARD if dark_surface else Ink.INK
+	# 极淡纸面暖灰/象牙轻扫，衬托圈选焦点但绝不是方框
 	if t > 0.35:
 		var wash_pts := PackedVector2Array()
 		for i in range(28):
 			var a: float = TAU * float(i) / 28.0
 			wash_pts.append(Vector2(cx + cos(a) * (rx - 3.0), cy + sin(a) * (ry - 3.0)))
-		draw_colored_polygon(wash_pts, Color(Ink.INK, 0.045 * smoothstep(0.35, 1.0, t)))
+		var wash_a: float = 0.08 if dark_surface else 0.045
+		draw_colored_polygon(wash_pts, Color(stroke_base, wash_a * smoothstep(0.35, 1.0, t)))
 
-	draw_polyline(pts, Color(Ink.INK, 0.92 * minf(1.0, t * 1.3)), 2.0, true)
+	draw_polyline(pts, Color(stroke_base, 0.92 * minf(1.0, t * 1.3)), 2.0, true)
 
 	# 第二道极淡的复笔残影（钢笔墨水拖尾）
 	if draw_steps > 10:
@@ -274,7 +284,7 @@ func _draw_effect_hand_circle(t: float, x0: float, cy: float, x1: float) -> void
 		ghost.resize(g_count)
 		for i in range(g_count):
 			ghost[i] = pts[i] + Vector2(1.4, 1.6)
-		draw_polyline(ghost, Color(Ink.INK, 0.22 * t), 1.0, true)
+		draw_polyline(ghost, Color(stroke_base, 0.25 * t), 1.0, true)
 
 func _draw_effect_red_underline(t: float, x0: float, cy: float, x1: float, font: Font) -> void:
 	# 朱红钢笔急促双下划线 + 右侧微型倾斜橡皮章
@@ -304,7 +314,8 @@ func _draw_effect_crosshatch_ribbon(t: float, x0: float, cy: float, x1: float, m
 	var spacing: float = 6.0
 	var total: float = ribbon.size.x + ribbon.size.y
 	var d: float = 2.0
-	var hatch_col := Color(Ink.INK, 0.19 * t)
+	var base_col: Color = Ink.PAPER_CARD if dark_surface else Ink.INK
+	var hatch_col := Color(base_col, (0.24 if dark_surface else 0.19) * t)
 	while d < total:
 		var hx1: float = ribbon.position.x + maxf(0.0, d - ribbon.size.y)
 		var hy1: float = ribbon.position.y + minf(ribbon.size.y, d)
@@ -314,7 +325,7 @@ func _draw_effect_crosshatch_ribbon(t: float, x0: float, cy: float, x1: float, m
 		d += spacing
 
 	Ink.draw_pen_line(self, Vector2(left, cy + 15.0), Vector2(left + cur_w, cy + 14.5),
-		Color(Ink.INK, 0.88 * t), 1.7, ink_seed + _boil_frame, 0.7, 2.5)
+		Color(base_col, 0.88 * t), 1.7, ink_seed + _boil_frame, 0.7, 2.5)
 
 	if not stamp_tag.is_empty() and t > 0.4:
 		var sa: float = smoothstep(0.4, 1.0, t)
