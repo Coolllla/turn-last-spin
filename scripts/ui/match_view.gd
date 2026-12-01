@@ -84,6 +84,10 @@ func _ready() -> void:
 	primary_button.disabled = true
 	_clear_children(hand_fan)
 
+func set_entry_blend(amount: float) -> void:
+	wheel.self_modulate.a = amount
+	round_announcement.self_modulate.a = smoothstep(0.42, 1.0, amount)
+
 func present() -> void:
 	var round_number: int = int(game.public.get("round", 0))
 	var round_key: String = "%d:%d" % [game.match_id, round_number]

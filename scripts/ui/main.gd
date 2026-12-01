@@ -12,7 +12,7 @@ const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
 
 @onready var game = $Session
 @onready var paper_bg = $Background
-@onready var mode_menu: Control = $ModeMenu
+@onready var mode_menu = $ModeMenu
 @onready var online_menu: Control = %OnlineMenu
 @onready var online_backdrop = %OnlineBackdrop
 @onready var online_title: Label = %OnlineTitle
@@ -78,6 +78,7 @@ func _ready() -> void:
 	add_child(_copy_reset_timer)
 
 	match_view.game = game
+	mode_menu.match_view = match_view
 	match_view.allow_menu = not local_test
 	match_view.menu_requested.connect(_on_menu)
 	match_view.restart_requested.connect(_on_return)
@@ -85,14 +86,9 @@ func _ready() -> void:
 	match_view.initial_lives_changed.connect(_on_local_initial_lives_changed)
 	game.changed.connect(_refresh)
 
-	mode_menu.get_node("%OnlineGame").pressed.connect(_on_online_game)
-	mode_menu.get_node("%LocalGame").pressed.connect(_show_local_modes.bind(true))
-	mode_menu.get_node("%Back").pressed.connect(_show_local_modes.bind(false))
-	mode_menu.get_node("%ClassicMode").pressed.connect(_start_local_mode.bind(Rules.Mode.CLASSIC))
-	mode_menu.get_node("%GreedMode").pressed.connect(_start_local_mode.bind(Rules.Mode.GREED))
-	var quit_btn: Button = mode_menu.get_node_or_null("%QuitGame")
-	if quit_btn != null:
-		quit_btn.pressed.connect(func() -> void: get_tree().quit())
+	mode_menu.online_selected.connect(_on_online_game)
+	mode_menu.classic_selected.connect(_start_local_mode.bind(Rules.Mode.CLASSIC))
+	mode_menu.greed_selected.connect(_start_local_mode.bind(Rules.Mode.GREED))
 
 	if local_test:
 		_start_local_mode(local_game_mode)
@@ -123,11 +119,6 @@ func _on_online_game() -> void:
 	mode_selected = true
 	_refresh()
 	address_input.grab_focus()
-
-func _show_local_modes(show_modes: bool) -> void:
-	mode_menu.get_node("Spread/LeftColumn/Options").visible = not show_modes
-	mode_menu.get_node("Spread/LeftColumn/LocalModes").visible = show_modes
-	mode_menu.get_node("%ClassicMode" if show_modes else "%LocalGame").grab_focus()
 
 func _start_local_mode(mode: Rules.Mode) -> void:
 	local_game_mode = mode

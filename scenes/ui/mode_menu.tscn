@@ -1,9 +1,10 @@
 [gd_scene format=3 uid="uid://btk0fpkcd5rcp"]
 
 [ext_resource type="Theme" uid="uid://daj6mxbdagpdl" path="res://ui/editorial_theme.tres" id="1_theme"]
-[ext_resource type="Script" uid="uid://crff64ngd1csy" path="res://scripts/ui/editorial_card_plate.gd" id="2_plate"]
-[ext_resource type="Texture2D" uid="uid://dooqnryxwl1vq" path="res://assets/ui/hero_roundtable.png" id="3_ngfaj"]
-[ext_resource type="Script" uid="uid://4d1hgqmd6vu4" path="res://scripts/ui/editorial_menu_item.gd" id="4_menu_item"]
+[ext_resource type="Script" path="res://scripts/ui/mode_menu.gd" id="2_menu"]
+[ext_resource type="Script" path="res://scripts/ui/mode_dial.gd" id="3_dial"]
+[ext_resource type="Texture2D" uid="uid://dooqnryxwl1vq" path="res://assets/ui/hero_roundtable.png" id="4_art"]
+[ext_resource type="Script" path="res://scripts/ui/mode_dial_option.gd" id="5_option"]
 
 [sub_resource type="SystemFont" id="TypewriterMono"]
 font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
@@ -21,293 +22,200 @@ font_italic = true
 font_weight = 700
 subpixel_positioning = 0
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_87b4c"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5tvkn"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hmsmh"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_wq4k7"]
-
-[node name="ModeMenu" type="MarginContainer" unique_id=596854765]
+[node name="ModeMenu" type="Control" unique_id=596854765]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 theme = ExtResource("1_theme")
-theme_override_constants/margin_left = 72
-theme_override_constants/margin_top = 48
-theme_override_constants/margin_right = 64
-theme_override_constants/margin_bottom = 48
+script = ExtResource("2_menu")
 
-[node name="Spread" type="HBoxContainer" parent="." unique_id=1169529880]
-layout_mode = 2
-theme_override_constants/separation = 42
-
-[node name="LeftColumn" type="VBoxContainer" parent="Spread" unique_id=63963524]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.94
-theme_override_constants/separation = 14
-
-[node name="SpringGap2" type="Control" parent="Spread/LeftColumn" unique_id=1365782511]
-custom_minimum_size = Vector2(0, 60)
-layout_mode = 2
+[node name="Stage" type="Control" parent="."]
+clip_contents = true
+layout_mode = 0
+offset_right = 1280.0
+offset_bottom = 820.0
 mouse_filter = 2
 
-[node name="TtitleBlock" type="VBoxContainer" parent="Spread/LeftColumn" unique_id=1209608700]
-layout_mode = 2
-theme_override_constants/separation = -8
+[node name="Dial" type="Control" parent="Stage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("3_dial")
+table_illustration = ExtResource("4_art")
 
-[node name="Eyebrow" type="Label" parent="Spread/LeftColumn/TtitleBlock" unique_id=1080666235]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_fonts/font = SubResource("TypewriterMono")
-theme_override_font_sizes/font_size = 12
-text = "|| CONFIDENTIAL  ·  DOSSIER № 04  "
-
-[node name="TitleBlock" type="VBoxContainer" parent="Spread/LeftColumn/TtitleBlock" unique_id=1159604171]
-layout_mode = 2
-theme_override_constants/separation = -12
-
-[node name="Title" type="Label" parent="Spread/LeftColumn/TtitleBlock/TitleBlock" unique_id=864686082]
-layout_mode = 2
+[node name="Title" type="Label" parent="Stage"]
+layout_mode = 0
+offset_left = 69.000
+offset_top = 38.000
+offset_right = 520.000
+offset_bottom = 142.000
 theme_override_colors/font_color = Color(0.0862745, 0.0823529, 0.0784314, 1)
 theme_override_fonts/font = SubResource("MastheadSerif")
-theme_override_font_sizes/font_size = 82
+theme_override_font_sizes/font_size = 92
 text = "TURN"
 
-[node name="SubtitleRow" type="HBoxContainer" parent="Spread/LeftColumn/TtitleBlock/TitleBlock" unique_id=778375132]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Subtitle" type="Label" parent="Spread/LeftColumn/TtitleBlock/TitleBlock/SubtitleRow" unique_id=2005350108]
-layout_mode = 2
+[node name="Subtitle" type="Label" parent="Stage"]
+layout_mode = 0
+offset_left = 80.000
+offset_top = 127.000
+offset_right = 476.000
+offset_bottom = 167.000
 theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
 theme_override_fonts/font = SubResource("SubtitleSerif")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "♦  LAST SPIN"
 
-[node name="IssueTag" type="Label" parent="Spread/LeftColumn/TtitleBlock/TitleBlock/SubtitleRow" unique_id=1073812545]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_fonts/font = SubResource("TypewriterMono")
-theme_override_font_sizes/font_size = 11
-text = "[ 2–12 SEATS ]"
+[node name="Heading" type="Label" parent="Stage"]
+layout_mode = 0
+offset_left = 76.000
+offset_top = 170.000
+offset_right = 369.000
+offset_bottom = 199.000
+theme_override_colors/font_color = Color(0.0862745, 0.0823529, 0.0784314, 1)
+theme_override_font_sizes/font_size = 22
+text = "选择模式"
 
-[node name="SpringGap3" type="Control" parent="Spread/LeftColumn" unique_id=1348727858]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
+[node name="Options" type="Control" parent="Stage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Tagline" type="Label" parent="Spread/LeftColumn" unique_id=570292850]
-visible = false
-custom_minimum_size = Vector2(260, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 14
-text = "每人一牌，静候指针落定。在结果宣布前，请保持外交礼节。"
-autowrap_mode = 3
-
-[node name="TopRule" type="HSeparator" parent="Spread/LeftColumn" unique_id=66530705]
-layout_mode = 2
-
-[node name="SpringGap" type="Control" parent="Spread/LeftColumn" unique_id=1807956931]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Options" type="VBoxContainer" parent="Spread/LeftColumn" unique_id=980857284]
-custom_minimum_size = Vector2(320, 0)
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="OnlineGame" type="Button" parent="Spread/LeftColumn/Options" unique_id=1420176783]
+[node name="OnlineGame" type="Button" parent="Stage/Options" unique_id=1420176783]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 62)
-layout_mode = 2
+offset_left = 127.065
+offset_top = 212.553
+offset_right = 632.065
+offset_bottom = 311.553
 mouse_default_cursor_shape = 2
-accessibility_name = "在线联机"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_87b4c")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_87b4c")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_87b4c")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_87b4c")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_87b4c")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_87b4c")
-flat = true
-script = ExtResource("4_menu_item")
-hover_note = "接入专服，主持会议或凭 6 位暗码入席"
-ink_seed = 19
+focus_neighbor_bottom = NodePath("../LocalGame")
+script = ExtResource("5_option")
+title_text = "在线联机"
+english_tag = "ONLINE"
+detail = "接入专服，主持会议或凭 6 位暗码入席"
 mono_font = SubResource("TypewriterMono")
-serif_font = SubResource("MastheadSerif")
 
-[node name="OnlineNote" type="Label" parent="Spread/LeftColumn/Options" unique_id=987375800]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 12
-text = "接入专服，主持会议或凭 6 位暗码入席"
-
-[node name="Gap1" type="Control" parent="Spread/LeftColumn/Options" unique_id=2081678719]
-custom_minimum_size = Vector2(0, 16)
-layout_mode = 2
-
-[node name="LocalGame" type="Button" parent="Spread/LeftColumn/Options" unique_id=10495724]
+[node name="LocalGame" type="Button" parent="Stage/Options" unique_id=10495724]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 62)
-layout_mode = 2
+offset_left = 72.059
+offset_top = 386.581
+offset_right = 587.059
+offset_bottom = 485.581
 mouse_default_cursor_shape = 2
-accessibility_name = "单机模式"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_5tvkn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_5tvkn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_5tvkn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_5tvkn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_5tvkn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_5tvkn")
-flat = true
-script = ExtResource("4_menu_item")
-index_code = "02"
+focus_neighbor_top = NodePath("../OnlineGame")
+focus_neighbor_bottom = NodePath("../Settings")
+script = ExtResource("5_option")
 title_text = "单机模式"
 english_tag = "LOCAL TABLE"
-hover_note = "单人入座，与冷面自动代表同桌博弈"
-hover_effect = 1
-ink_seed = 37
+detail = "单人入座，与冷面自动代表同桌博弈"
 mono_font = SubResource("TypewriterMono")
-serif_font = SubResource("MastheadSerif")
 
-[node name="LocalNote" type="Label" parent="Spread/LeftColumn/Options" unique_id=1006019609]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 12
-text = "单人入座，与冷面自动代表同桌博弈"
-
-[node name="Gap2" type="Control" parent="Spread/LeftColumn/Options" unique_id=2004402819]
-custom_minimum_size = Vector2(0, 16)
-layout_mode = 2
-
-[node name="QuitGame" type="Button" parent="Spread/LeftColumn/Options" unique_id=201131038]
+[node name="Settings" type="Button" parent="Stage/Options"]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 0
+offset_left = 369.962
+offset_top = 588.586
+offset_right = 628.962
+offset_bottom = 646.586
 mouse_default_cursor_shape = 2
-theme_type_variation = &"GhostButton"
-theme_override_font_sizes/font_size = 13
-text = "退出会议  ×"
+focus_neighbor_top = NodePath("../LocalGame")
+focus_neighbor_bottom = NodePath("../QuitGame")
+tooltip_text = "设置页面待接入"
+script = ExtResource("5_option")
+title_text = "设置"
+english_tag = "SETTINGS"
+mono_font = SubResource("TypewriterMono")
 
-[node name="LocalModes" type="VBoxContainer" parent="Spread/LeftColumn" unique_id=1714820449]
-visible = false
-custom_minimum_size = Vector2(320, 0)
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Heading" type="Label" parent="Spread/LeftColumn/LocalModes" unique_id=767282919]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
-theme_override_fonts/font = SubResource("TypewriterMono")
-theme_override_font_sizes/font_size = 13
-text = "♦  选择本地议程  /  SELECT PROTOCOL"
-
-[node name="ClassicMode" type="Button" parent="Spread/LeftColumn/LocalModes" unique_id=1003415826]
+[node name="QuitGame" type="Button" parent="Stage/Options" unique_id=201131038]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 62)
-layout_mode = 2
+offset_left = 440.764
+offset_top = 686.036
+offset_right = 699.764
+offset_bottom = 744.036
 mouse_default_cursor_shape = 2
-accessibility_name = "经典模式"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_hmsmh")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_hmsmh")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_hmsmh")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_hmsmh")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_hmsmh")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_hmsmh")
-flat = true
-script = ExtResource("4_menu_item")
+focus_neighbor_top = NodePath("../Settings")
+script = ExtResource("5_option")
+title_text = "退出会议"
+english_tag = "EXIT"
+mono_font = SubResource("TypewriterMono")
+
+[node name="LocalModes" type="Control" parent="Stage"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="ClassicMode" type="Button" parent="Stage/LocalModes" unique_id=1003415826]
+unique_name_in_owner = true
+offset_left = 117.913
+offset_top = 203.717
+offset_right = 636.913
+offset_bottom = 302.717
+mouse_default_cursor_shape = 2
+focus_neighbor_right = NodePath("../GreedMode")
+focus_neighbor_bottom = NodePath("../Back")
+script = ExtResource("5_option")
 title_text = "经典模式"
 english_tag = "CLASSIC"
-hover_note = "被指中即扣生命，归零离席；留到最后的代表获胜。"
-stamp_tag = "淘汰制"
-hover_effect = 2
-title_size = 23
-ink_seed = 53
+detail = "被指中即扣生命，归零离席；留到最后的代表获胜。"
 mono_font = SubResource("TypewriterMono")
-serif_font = SubResource("MastheadSerif")
 
-[node name="ClassicNote" type="Label" parent="Spread/LeftColumn/LocalModes" unique_id=690704052]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 12
-text = "被指中即扣生命，归零离席；留到最后的代表获胜。"
-autowrap_mode = 3
-
-[node name="GapMode" type="Control" parent="Spread/LeftColumn/LocalModes" unique_id=1658761971]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-
-[node name="GreedMode" type="Button" parent="Spread/LeftColumn/LocalModes" unique_id=394398237]
+[node name="GreedMode" type="Button" parent="Stage/LocalModes" unique_id=394398237]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 62)
-layout_mode = 2
+offset_left = 69.475
+offset_top = 349.717
+offset_right = 589.475
+offset_bottom = 448.717
 mouse_default_cursor_shape = 2
-accessibility_name = "贪婪模式"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_wq4k7")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_wq4k7")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_wq4k7")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_wq4k7")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_wq4k7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_wq4k7")
-flat = true
-script = ExtResource("4_menu_item")
-index_code = "02"
+focus_neighbor_left = NodePath("../ClassicMode")
+focus_neighbor_bottom = NodePath("../Back")
+script = ExtResource("5_option")
+dock = 1
 title_text = "贪婪模式"
 english_tag = "GREED"
-hover_note = "攒满 1000r 筹码体面退场；被指中则筹码清零，席位保留。"
-stamp_tag = "1000r"
-hover_effect = 3
-title_size = 23
-ink_seed = 71
+detail = "攒满 1000r 筹码体面退场；被指中则筹码清零，席位保留。"
 mono_font = SubResource("TypewriterMono")
-serif_font = SubResource("MastheadSerif")
 
-[node name="GreedNote" type="Label" parent="Spread/LeftColumn/LocalModes" unique_id=884115328]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 12
-text = "攒满 1000r 筹码体面退场；被指中则筹码清零，席位保留。"
-autowrap_mode = 3
-
-[node name="GapBack" type="Control" parent="Spread/LeftColumn/LocalModes" unique_id=680653097]
-custom_minimum_size = Vector2(0, 8)
-layout_mode = 2
-
-[node name="Back" type="Button" parent="Spread/LeftColumn/LocalModes" unique_id=929069554]
+[node name="Back" type="Button" parent="Stage/LocalModes" unique_id=929069554]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 0
+offset_left = 357.306
+offset_top = 561.133
+offset_right = 616.306
+offset_bottom = 619.133
 mouse_default_cursor_shape = 2
-theme_type_variation = &"GhostButton"
-theme_override_font_sizes/font_size = 14
-text = "←  返回主菜单"
+focus_neighbor_left = NodePath("../ClassicMode")
+focus_neighbor_top = NodePath("../ClassicMode")
+focus_neighbor_right = NodePath("../GreedMode")
+script = ExtResource("5_option")
+dock = 2
+title_text = "返回主菜单"
+english_tag = "ESC"
+mono_font = SubResource("TypewriterMono")
 
-[node name="BottomSpacer" type="Control" parent="Spread/LeftColumn" unique_id=893960519]
+[node name="Transition" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="InkWipe" type="Control" parent="Transition"]
 visible = false
-custom_minimum_size = Vector2(0, 14)
-layout_mode = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="FooterImprint" type="Label" parent="Spread/LeftColumn" unique_id=1128498354]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.517647, 0.494118, 0.454902, 1)
-theme_override_fonts/font = SubResource("TypewriterMono")
-theme_override_font_sizes/font_size = 10
-text = "EDITION v1.0.1  ·  PRINTED FOR DIPLOMATIC USE ONLY"
-
-[node name="HeroPlate" type="Control" parent="Spread" unique_id=1531405326]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-size_flags_stretch_ratio = 1.06
+[node name="DialCarry" type="Control" parent="Transition"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-script = ExtResource("2_plate")
-illustration = ExtResource("3_ngfaj")
