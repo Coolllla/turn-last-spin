@@ -8,15 +8,21 @@
 [ext_resource type="Script" uid="uid://cqrc0bp7kkcn1" path="res://scripts/core/economy_settings.gd" id="6_economy"]
 [ext_resource type="Theme" uid="uid://daj6mxbdagpdl" path="res://ui/editorial_theme.tres" id="7_theme"]
 [ext_resource type="Script" uid="uid://dood2nf0y4a72" path="res://scripts/ui/editorial_paper.gd" id="8_paper"]
-[ext_resource type="Script" uid="uid://dmx8g3c5e6l8b" path="res://scripts/ui/editorial_box.gd" id="9_box"]
+[ext_resource type="FontVariation" uid="uid://ck4onpkxgjcch" path="res://ui/fonts/cjk_sans.tres" id="9_cjk_sans"]
+[ext_resource type="FontVariation" uid="uid://cic2bj5yy2mm3" path="res://ui/fonts/cjk_serif.tres" id="9_cjk_serif"]
 [ext_resource type="Script" uid="uid://bp8r54tue0jti" path="res://scripts/ui/online_backdrop.gd" id="10_backdrop"]
 [ext_resource type="Script" uid="uid://4d1hgqmd6vu4" path="res://scripts/ui/editorial_menu_item.gd" id="11_menu_item"]
 [ext_resource type="Texture2D" uid="uid://bhcoq7ms30nse" path="res://assets/ui/online_shaped.png" id="12_online_art"]
+[ext_resource type="Script" uid="uid://7h72xf7xtt4y" path="res://scripts/ui/ink_wipe.gd" id="13_wipe"]
+[ext_resource type="Script" uid="uid://csvmux38t1blo" path="res://scripts/ui/cut_ribbon_button.gd" id="14_cut_btn"]
+[ext_resource type="Script" uid="uid://bw1v5dr1rnl8g" path="res://scripts/ui/cut_option_strip.gd" id="15_cut_strip"]
+[ext_resource type="Script" uid="uid://7muguve51e1r" path="res://scripts/ui/settings_backdrop.gd" id="16_settings_bg"]
 
 [sub_resource type="Resource" id="Resource_economy"]
 script = ExtResource("6_economy")
 
 [sub_resource type="SystemFont" id="EditorialMono"]
+fallbacks = Array[Font]([ExtResource("9_cjk_sans")])
 font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
 font_weight = 700
 subpixel_positioning = 0
@@ -53,11 +59,14 @@ bg_color = Color(0.980392, 0.972549, 0.94902, 0.06)
 border_width_bottom = 2
 border_color = Color(0.768627, 0.141176, 0.215686, 1)
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_muem4"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_dp3eg"]
 
 [sub_resource type="StyleBoxLine" id="DarkRule"]
 color = Color(0.980392, 0.972549, 0.94902, 0.2)
-thickness = 1
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_0ld40"]
 
 [sub_resource type="StyleBoxFlat" id="DarkGhostNormal"]
 content_margin_left = 4.0
@@ -77,17 +86,28 @@ bg_color = Color(0, 0, 0, 0)
 border_width_bottom = 2
 border_color = Color(0.768627, 0.141176, 0.215686, 1)
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings_left"]
-content_margin_left = 28.0
-content_margin_top = 24.0
-content_margin_right = 28.0
-content_margin_bottom = 24.0
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_gqmmt"]
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings_right"]
-content_margin_left = 28.0
-content_margin_top = 24.0
-content_margin_right = 28.0
-content_margin_bottom = 24.0
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_yc10j"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_jscy8"]
+
+[sub_resource type="SystemFont" id="SubtitleSerif"]
+fallbacks = Array[Font]([ExtResource("9_cjk_serif")])
+font_names = PackedStringArray("Georgia", "Cambria", "serif")
+font_italic = true
+font_weight = 700
+subpixel_positioning = 0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_pm3ni"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_y6deb"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_og1vs"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_2wyq8"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_vxglm"]
 
 [node name="Main" type="Control" unique_id=1262157716]
 layout_mode = 3
@@ -211,7 +231,7 @@ theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 12
 text = "♦  ONLINE TERMINAL"
 
-[node name="LobbyCodeBar" type="HBoxContainer" parent="OnlineMenu/WhiteHeader"]
+[node name="LobbyCodeBar" type="HBoxContainer" parent="OnlineMenu/WhiteHeader" unique_id=1412545987]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -237,13 +257,12 @@ text = "复制暗码"
 [node name="SeatCounter" type="Label" parent="OnlineMenu/WhiteHeader/LobbyCodeBar" unique_id=448027064]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
 theme_override_font_sizes/font_size = 13
 text = "0 / 12 席"
 
-[node name="LobbyProtocolLine" type="Label" parent="OnlineMenu/WhiteHeader"]
+[node name="LobbyProtocolLine" type="Label" parent="OnlineMenu/WhiteHeader" unique_id=1138712520]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -274,7 +293,6 @@ autowrap_mode = 3
 
 [node name="DarkZone" type="Control" parent="OnlineMenu" unique_id=194550119]
 layout_mode = 1
-anchors_preset = -1
 anchor_left = 0.598
 anchor_top = 0.525
 anchor_right = 0.96
@@ -374,12 +392,12 @@ custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 accessibility_name = "连接专服"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_muem4")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_muem4")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_muem4")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_muem4")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_muem4")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_muem4")
 flat = true
 script = ExtResource("11_menu_item")
 title_text = "连接专服"
@@ -408,12 +426,12 @@ custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 accessibility_name = "创建新房间"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_dp3eg")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_dp3eg")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_dp3eg")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_dp3eg")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_dp3eg")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_dp3eg")
 flat = true
 script = ExtResource("11_menu_item")
 title_text = "创建新房间"
@@ -435,12 +453,12 @@ custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 accessibility_name = "凭暗码入席"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_0ld40")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_0ld40")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_0ld40")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_0ld40")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_0ld40")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_0ld40")
 flat = true
 script = ExtResource("11_menu_item")
 index_code = "02"
@@ -504,7 +522,7 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 6
 
-[node name="RosterHeading" type="Label" parent="OnlineMenu/DarkZone/LobbyStage"]
+[node name="RosterHeading" type="Label" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=1163526688]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
@@ -528,7 +546,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="LobbyRule" type="HSeparator" parent="OnlineMenu/DarkZone/LobbyStage"]
+[node name="LobbyRule" type="HSeparator" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=846969650]
 layout_mode = 2
 theme_override_styles/separator = SubResource("DarkRule")
 
@@ -546,15 +564,14 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 accessibility_name = "盖章准备"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_gqmmt")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_gqmmt")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_gqmmt")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_gqmmt")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_gqmmt")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_gqmmt")
 flat = true
 script = ExtResource("11_menu_item")
-index_code = "01"
 title_text = "盖章准备"
 english_tag = "READY UP"
 hover_effect = 1
@@ -570,36 +587,35 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 accessibility_name = "房主开始对局"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_yc10j")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_yc10j")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_yc10j")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_yc10j")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_yc10j")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_yc10j")
 flat = true
 script = ExtResource("11_menu_item")
 index_code = "02"
 title_text = "房主开始对局"
 english_tag = "START MATCH"
-hover_effect = 0
 title_size = 20
 ink_seed = 97
 dark_surface = true
 mono_font = SubResource("EditorialMono")
 serif_font = SubResource("EditorialSerif")
 
-[node name="RoomSettingsButton" type="Button" parent="OnlineMenu/DarkZone/LobbyStage"]
+[node name="RoomSettingsButton" type="Button" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=1764416372]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 accessibility_name = "房间设置"
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/normal = SubResource("StyleBoxEmpty_jscy8")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_jscy8")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_jscy8")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_jscy8")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_jscy8")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_jscy8")
 flat = true
 script = ExtResource("11_menu_item")
 index_code = "03"
@@ -613,235 +629,272 @@ dark_surface = true
 mono_font = SubResource("EditorialMono")
 serif_font = SubResource("EditorialSerif")
 
-[node name="RoomSettingsPage" type="MarginContainer" parent="." unique_id=921144378]
+[node name="RoomSettingsPage" type="Control" parent="." unique_id=921144378]
 unique_name_in_owner = true
-visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 74
-theme_override_constants/margin_top = 46
-theme_override_constants/margin_right = 74
-theme_override_constants/margin_bottom = 48
 
-[node name="Layout" type="VBoxContainer" parent="RoomSettingsPage" unique_id=1821305221]
-layout_mode = 2
-theme_override_constants/separation = 18
+[node name="SettingsBackdrop" type="Control" parent="RoomSettingsPage" unique_id=990783306]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("16_settings_bg")
 
-[node name="Masthead" type="HBoxContainer" parent="RoomSettingsPage/Layout" unique_id=2080250187]
+[node name="Content" type="MarginContainer" parent="RoomSettingsPage" unique_id=1656789757]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 76
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 76
+theme_override_constants/margin_bottom = 26
+
+[node name="Layout" type="VBoxContainer" parent="RoomSettingsPage/Content" unique_id=1821305221]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Headline" type="Label" parent="RoomSettingsPage/Layout/Masthead" unique_id=725670986]
+[node name="Masthead" type="VBoxContainer" parent="RoomSettingsPage/Content/Layout" unique_id=2080250187]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TitleRow" type="HBoxContainer" parent="RoomSettingsPage/Content/Layout/Masthead" unique_id=984833942]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Headline" type="Label" parent="RoomSettingsPage/Content/Layout/Masthead/TitleRow" unique_id=725670986]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.0862745, 0.0823529, 0.0784314, 1)
-theme_override_fonts/font = SubResource("EditorialSerif")
-theme_override_font_sizes/font_size = 28
-text = "房间议程设置"
+theme_override_font_sizes/font_size = 56
+text = "房间议程"
 
-[node name="SettingsBadge" type="Label" parent="RoomSettingsPage/Layout/Masthead" unique_id=252200812]
+[node name="SettingsRoomCode" type="Label" parent="RoomSettingsPage/Content/Layout/Masthead/TitleRow" unique_id=1288851963]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
-theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
-theme_override_font_sizes/font_size = 12
-text = "♦  HOST PROTOCOL & SEAT ADMIN"
+theme_override_font_sizes/font_size = 13
+text = "[ ROOM ------ ]"
 
-[node name="Spacer" type="Control" parent="RoomSettingsPage/Layout/Masthead" unique_id=1968011289]
+[node name="SubtitleRow" type="HBoxContainer" parent="RoomSettingsPage/Content/Layout/Masthead" unique_id=1822331187]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SettingsBadge" type="Label" parent="RoomSettingsPage/Content/Layout/Masthead/SubtitleRow" unique_id=252200812]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("SubtitleSerif")
+theme_override_font_sizes/font_size = 22
+text = "♦  ROOM PROTOCOL"
+
+[node name="SettingsNotice" type="Label" parent="RoomSettingsPage/Content/Layout/Masthead/SubtitleRow" unique_id=362612025]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
-
-[node name="SettingsRoomCode" type="Label" parent="RoomSettingsPage/Layout/Masthead"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_fonts/font = SubResource("EditorialMono")
-theme_override_font_sizes/font_size = 13
-text = "ROOM ------"
-
-[node name="CloseSettingsTop" type="Button" parent="RoomSettingsPage/Layout/Masthead"]
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_type_variation = &"GhostButton"
 theme_override_font_sizes/font_size = 14
-text = "←  返回房间"
+text = "房主修改后将实时同步给所有同桌代表"
+autowrap_mode = 3
 
-[node name="HeaderRule" type="HSeparator" parent="RoomSettingsPage/Layout" unique_id=1466266857]
+[node name="BandGap" type="Control" parent="RoomSettingsPage/Content/Layout" unique_id=1808723335]
+custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
+mouse_filter = 2
 
-[node name="SettingsNotice" type="Label" parent="RoomSettingsPage/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 13
-text = "房主修改后将实时同步给所有同桌代表。"
-
-[node name="Columns" type="HBoxContainer" parent="RoomSettingsPage/Layout"]
+[node name="Columns" type="HBoxContainer" parent="RoomSettingsPage/Content/Layout" unique_id=888884336]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 28
+theme_override_constants/separation = 42
 
-[node name="ProtocolPanel" type="PanelContainer" parent="RoomSettingsPage/Layout/Columns" unique_id=445816127]
+[node name="RulesCol" type="VBoxContainer" parent="RoomSettingsPage/Content/Layout/Columns" unique_id=445816127]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.15
-theme_override_styles/panel = SubResource("StyleBoxEmpty_settings_left")
-script = ExtResource("9_box")
-ink_seed = 73
-double_frame = true
-padding_h = 28
-padding_v = 24
+theme_override_constants/separation = 16
+alignment = 1
 
-[node name="VBox" type="VBoxContainer" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel" unique_id=2063085856]
+[node name="Eyebrow" type="Label" parent="RoomSettingsPage/Content/Layout/Columns/RulesCol" unique_id=284984679]
 layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Eyebrow" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=284984679]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_colors/font_color = Color(0.980392, 0.972549, 0.94902, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
-theme_override_font_sizes/font_size = 11
-text = "01  ♦  GAME RULES // 对局规则"
+theme_override_font_sizes/font_size = 12
+text = "01  ♦  对局规则  /  GAME RULES"
 
-[node name="ModeLabel" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=319451138]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "对局模式"
-
-[node name="GameMode" type="OptionButton" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=902211441]
+[node name="SettingsClassicBtn" type="Button" parent="RoomSettingsPage/Content/Layout/Columns/RulesCol" unique_id=351563500]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 102)
 layout_mode = 2
 mouse_default_cursor_shape = 2
+accessibility_name = "经典模式"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_pm3ni")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_pm3ni")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_pm3ni")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_pm3ni")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_pm3ni")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_pm3ni")
+flat = true
+script = ExtResource("14_cut_btn")
+title_text = "经典模式"
+english_tag = "CLASSIC"
+detail = "被指中即扣生命，归零离席；留到最后的代表获胜。"
+selected = true
+mono_font = SubResource("EditorialMono")
 
-[node name="ModeSummary" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=1896681059]
+[node name="SettingsGreedBtn" type="Button" parent="RoomSettingsPage/Content/Layout/Columns/RulesCol" unique_id=1337752058]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 102)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
-theme_override_font_sizes/font_size = 13
-text = "经典模式：被指中扣生命，归零离席，最终存活者胜。"
-autowrap_mode = 3
+mouse_default_cursor_shape = 2
+accessibility_name = "贪婪模式"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_y6deb")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_y6deb")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_y6deb")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_y6deb")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_y6deb")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_y6deb")
+flat = true
+script = ExtResource("14_cut_btn")
+title_text = "贪婪模式"
+english_tag = "GREED"
+detail = "攒满 1000r 筹码体面退场；被指中则筹码清零，席位保留。"
+mono_font = SubResource("EditorialMono")
 
-[node name="LivesRule" type="HSeparator" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox"]
-layout_mode = 2
-
-[node name="LivesRow" type="HBoxContainer" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=1842406676]
+[node name="LivesStrip" type="Control" parent="RoomSettingsPage/Content/Layout/Columns/RulesCol" unique_id=1842406676]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
-theme_override_constants/separation = 12
+focus_mode = 2
+mouse_default_cursor_shape = 2
+script = ExtResource("15_cut_strip")
+english_tag = "LIVES"
+detail = "全员相同，开局后锁定"
+mono_font = SubResource("EditorialMono")
 
-[node name="LivesLabel" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox/LivesRow" unique_id=1692629140]
+[node name="AdminCol" type="VBoxContainer" parent="RoomSettingsPage/Content/Layout/Columns" unique_id=1974924110]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
-text = "初始生命（全员相同，开局后锁定）"
+size_flags_stretch_ratio = 0.92
+theme_override_constants/separation = 16
+alignment = 1
 
-[node name="LivesSpin" type="SpinBox" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox/LivesRow" unique_id=1019280442]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(116, 40)
+[node name="Eyebrow" type="Label" parent="RoomSettingsPage/Content/Layout/Columns/AdminCol" unique_id=1747210463]
 layout_mode = 2
-min_value = 1.0
-max_value = 5.0
-value = 1.0
-
-[node name="AdminPanel" type="PanelContainer" parent="RoomSettingsPage/Layout/Columns"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBoxEmpty_settings_right")
-script = ExtResource("9_box")
-ink_seed = 91
-padding_h = 28
-padding_v = 24
-
-[node name="VBox" type="VBoxContainer" parent="RoomSettingsPage/Layout/Columns/AdminPanel"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Eyebrow" type="Label" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_colors/font_color = Color(0.980392, 0.972549, 0.94902, 1)
 theme_override_fonts/font = SubResource("EditorialMono")
-theme_override_font_sizes/font_size = 11
-text = "02  ♦  SEAT CONTROL // 房主席位调度"
+theme_override_font_sizes/font_size = 12
+text = "02  ♦  席位调度  /  SEAT ADMIN"
 
-[node name="AdminEmptyHint" type="Label" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox"]
+[node name="MemberStrip" type="Control" parent="RoomSettingsPage/Content/Layout/Columns/AdminCol" unique_id=1018649011]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+focus_mode = 2
+mouse_default_cursor_shape = 2
+script = ExtResource("15_cut_strip")
+strip_mode = 1
+title_text = "目标代表"
+english_tag = "TARGET"
+detail = "点击左右箭头切换在线成员"
+empty_text = "暂无其他在线代表"
+mono_font = SubResource("EditorialMono")
+
+[node name="AdminButtons" type="HBoxContainer" parent="RoomSettingsPage/Content/Layout/Columns/AdminCol" unique_id=1827721320]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_constants/separation = 16
+
+[node name="TransferOwner" type="Button" parent="RoomSettingsPage/Content/Layout/Columns/AdminCol/AdminButtons" unique_id=1631355658]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+accessibility_name = "转交房主"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_og1vs")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_og1vs")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_og1vs")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_og1vs")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_og1vs")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_og1vs")
+flat = true
+script = ExtResource("14_cut_btn")
+cut_style = 3
+title_text = "转交房主"
+english_tag = "HOST"
+mono_font = SubResource("EditorialMono")
+
+[node name="RemoveMember" type="Button" parent="RoomSettingsPage/Content/Layout/Columns/AdminCol/AdminButtons" unique_id=1120841]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+accessibility_name = "移出成员"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_2wyq8")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_2wyq8")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_2wyq8")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_2wyq8")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_2wyq8")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_2wyq8")
+flat = true
+script = ExtResource("14_cut_btn")
+cut_style = 3
+title_text = "移出成员"
+english_tag = "KICK"
+destructive = true
+mono_font = SubResource("EditorialMono")
+
+[node name="AdminEmptyHint" type="Label" parent="RoomSettingsPage/Content/Layout/Columns/AdminCol" unique_id=5735667]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.788235, 0.760784, 0.713726, 1)
 theme_override_font_sizes/font_size = 13
 text = "当前房间内没有其他可调度的在线成员。"
 autowrap_mode = 3
 
-[node name="MemberAdmin" type="VBoxContainer" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox" unique_id=1834555886]
+[node name="FooterBar" type="HBoxContainer" parent="RoomSettingsPage/Content/Layout" unique_id=472296257]
+layout_mode = 2
+alignment = 1
+
+[node name="CloseSettingsBottom" type="Button" parent="RoomSettingsPage/Content/Layout/FooterBar" unique_id=12281272]
 unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="AdminTitle" type="Label" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin" unique_id=274969068]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "选择在线成员"
-
-[node name="MemberChoice" type="OptionButton" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin" unique_id=1018649011]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(268, 58)
 layout_mode = 2
 mouse_default_cursor_shape = 2
-
-[node name="AdminButtons" type="HBoxContainer" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin" unique_id=1827721320]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="TransferOwner" type="Button" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons" unique_id=1631355658]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
-theme_type_variation = &"InkButton"
-theme_override_font_sizes/font_size = 14
-text = "转交房主"
-
-[node name="RemoveMember" type="Button" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons" unique_id=1120841]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
-theme_override_font_sizes/font_size = 14
-text = "移出成员"
-
-[node name="FooterBar" type="HBoxContainer" parent="RoomSettingsPage/Layout"]
-layout_mode = 2
-alignment = 2
-
-[node name="CloseSettingsBottom" type="Button" parent="RoomSettingsPage/Layout/FooterBar"]
-custom_minimum_size = Vector2(280, 56)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+accessibility_name = "返回房间"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_vxglm")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_vxglm")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_vxglm")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_vxglm")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_vxglm")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_vxglm")
 flat = true
-script = ExtResource("11_menu_item")
-index_code = "←"
-title_text = "完成并返回房间"
-english_tag = "BACK TO LOBBY"
-hover_effect = 0
-title_size = 20
-ink_seed = 127
+script = ExtResource("14_cut_btn")
+cut_style = 2
+title_text = "返回房间"
+english_tag = "ESC"
 mono_font = SubResource("EditorialMono")
-serif_font = SubResource("EditorialSerif")
 
 [node name="MatchView" parent="." unique_id=1896713183 instance=ExtResource("4_match")]
 visible = false
 layout_mode = 1
+
+[node name="OnlineTransition" type="CanvasLayer" parent="." unique_id=950154019]
+unique_name_in_owner = true
+layer = 12
+script = ExtResource("13_wipe")
 
 [connection signal="pressed" from="OnlineMenu/TopUtility/MenuButton" to="." method="_on_menu"]
 [connection signal="pressed" from="OnlineMenu/TopUtility/LeaveRoom" to="." method="_on_leave_room"]
@@ -856,8 +909,9 @@ layout_mode = 1
 [connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/ReadyButton" to="." method="_on_ready"]
 [connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/StartButton" to="." method="_on_start"]
 [connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/RoomSettingsButton" to="." method="_on_open_room_settings"]
-[connection signal="pressed" from="RoomSettingsPage/Layout/Masthead/CloseSettingsTop" to="." method="_on_close_room_settings"]
-[connection signal="value_changed" from="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox/LivesRow/LivesSpin" to="." method="_on_lives_changed"]
-[connection signal="pressed" from="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons/TransferOwner" to="." method="_on_transfer_owner"]
-[connection signal="pressed" from="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons/RemoveMember" to="." method="_on_remove_member"]
-[connection signal="pressed" from="RoomSettingsPage/Layout/FooterBar/CloseSettingsBottom" to="." method="_on_close_room_settings"]
+[connection signal="pressed" from="RoomSettingsPage/Content/Layout/Columns/RulesCol/SettingsClassicBtn" to="." method="_on_select_classic_mode"]
+[connection signal="pressed" from="RoomSettingsPage/Content/Layout/Columns/RulesCol/SettingsGreedBtn" to="." method="_on_select_greed_mode"]
+[connection signal="value_changed" from="RoomSettingsPage/Content/Layout/Columns/RulesCol/LivesStrip" to="." method="_on_lives_changed"]
+[connection signal="pressed" from="RoomSettingsPage/Content/Layout/Columns/AdminCol/AdminButtons/TransferOwner" to="." method="_on_transfer_owner"]
+[connection signal="pressed" from="RoomSettingsPage/Content/Layout/Columns/AdminCol/AdminButtons/RemoveMember" to="." method="_on_remove_member"]
+[connection signal="pressed" from="RoomSettingsPage/Content/Layout/FooterBar/CloseSettingsBottom" to="." method="_on_close_room_settings"]

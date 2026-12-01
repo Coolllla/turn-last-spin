@@ -1,13 +1,15 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/card_action_menu.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/editorial_theme.tres" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/editorial_box.gd" id="3"]
+[ext_resource type="SystemFont" path="res://ui/fonts/cjk_sans.tres" id="9_cjk_sans"]
 
 [sub_resource type="SystemFont" id="MenuMono"]
 font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
 font_weight = 700
 subpixel_positioning = 0
+fallbacks = Array[Font]([ExtResource("9_cjk_sans")])
 
 [node name="CardActionMenu" type="PanelContainer"]
 custom_minimum_size = Vector2(276, 0)

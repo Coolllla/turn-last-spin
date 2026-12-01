@@ -1,12 +1,14 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/hand_card.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/editorial_theme.tres" id="2"]
+[ext_resource type="SystemFont" path="res://ui/fonts/cjk_serif.tres" id="9_cjk_serif"]
 
 [sub_resource type="SystemFont" id="CardSerif"]
 font_names = PackedStringArray("Georgia", "Bodoni MT", "Times New Roman", "serif")
 font_weight = 700
 subpixel_positioning = 0
+fallbacks = Array[Font]([ExtResource("9_cjk_serif")])
 
 [node name="HandCard" type="Button"]
 custom_minimum_size = Vector2(82, 114)

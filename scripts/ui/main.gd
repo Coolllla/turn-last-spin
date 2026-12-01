@@ -15,6 +15,8 @@ const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
 @onready var mode_menu = $ModeMenu
 @onready var online_menu: Control = %OnlineMenu
 @onready var online_backdrop = %OnlineBackdrop
+@onready var online_top_utility: Control = $OnlineMenu/TopUtility
+@onready var online_white_header: Control = $OnlineMenu/WhiteHeader
 @onready var online_title: Label = %OnlineTitle
 @onready var stage_badge: Label = %StageBadge
 @onready var peer_meta: Label = %PeerMeta
@@ -45,17 +47,24 @@ const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
 @onready var room_settings_page: Control = %RoomSettingsPage
 @onready var settings_room_code: Label = %SettingsRoomCode
 @onready var settings_notice: Label = %SettingsNotice
-@onready var mode_picker: OptionButton = %GameMode
-@onready var mode_summary: Label = %ModeSummary
-@onready var lives_row: HBoxContainer = %LivesRow
-@onready var lives_spin: SpinBox = %LivesSpin
+@onready var settings_classic_btn = %SettingsClassicBtn
+@onready var settings_greed_btn = %SettingsGreedBtn
+@onready var lives_strip = %LivesStrip
+@onready var member_strip = %MemberStrip
+@onready var admin_buttons: Control = %AdminButtons
+@onready var transfer_owner_btn = %TransferOwner
+@onready var remove_member_btn = %RemoveMember
 @onready var admin_empty_hint: Label = %AdminEmptyHint
-@onready var member_admin: Control = %MemberAdmin
-@onready var member_choice: OptionButton = %MemberChoice
 @onready var match_view = $MatchView
+@onready var transition_wipe = %OnlineTransition
 
 var mode_selected: bool = false
 var _room_settings_open: bool = false
+var _was_online_visible: bool = false
+var _was_in_match: bool = false
+var _active_online_stage: String = ""
+var _online_anim: Tween
+var _settings_anim: Tween
 var auto_smoke: bool = false
 var auto_ready_sent: bool = false
 var auto_start_sent: bool = false
@@ -67,10 +76,6 @@ var _copy_reset_timer: Timer
 
 func _ready() -> void:
 	address_input.text = str(ProjectSettings.get_setting("turn/network/server_address", "127.0.0.1"))
-	lives_spin.get_line_edit().alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mode_picker.add_item("经典模式  ·  CLASSIC", Rules.Mode.CLASSIC)
-	mode_picker.add_item("贪婪模式  ·  GREED", Rules.Mode.GREED)
-	mode_picker.item_selected.connect(func(index: int) -> void: game.set_game_mode(mode_picker.get_item_id(index)))
 	room_code_input.text_changed.connect(_on_room_code_edited)
 	_copy_reset_timer = Timer.new()
 	_copy_reset_timer.one_shot = true
@@ -80,7 +85,7 @@ func _ready() -> void:
 	match_view.game = game
 	mode_menu.match_view = match_view
 	match_view.allow_menu = not local_test
-	match_view.menu_requested.connect(_on_menu)
+	match_view.menu_requested.connect(_on_match_menu)
 	match_view.restart_requested.connect(_on_return)
 	match_view.player_count_changed.connect(_on_local_player_count_changed)
 	match_view.initial_lives_changed.connect(_on_local_initial_lives_changed)
@@ -134,7 +139,32 @@ func _on_local_initial_lives_changed(lives: int) -> void:
 	_on_return()
 
 func _on_menu() -> void:
+	# 从联机菜单返回主菜单：用同款斜向墨带平滑切回 ModeMenu，无需生硬重载场景
+	if auto_smoke or transition_wipe == null:
+		_return_to_mode_menu()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(_return_to_mode_menu, Vector2(0.885, -0.465))
+
+func _return_to_mode_menu() -> void:
 	_room_settings_open = false
+	mode_selected = false
+	if game.role == "client" and game.phase != "offline":
+		game.disconnect_server()
+	else:
+		_refresh()
+
+func _on_match_menu() -> void:
+	_room_settings_open = false
+	if auto_smoke or transition_wipe == null:
+		_reload_to_menu()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cover_only(_reload_to_menu, Vector2(0.885, -0.465))
+
+func _reload_to_menu() -> void:
 	if game.role == "client" and game.phase != "offline":
 		game.disconnect_server()
 	get_tree().reload_current_scene()
@@ -171,12 +201,32 @@ func _on_disconnect() -> void:
 func _on_open_room_settings() -> void:
 	if game.phase != "lobby":
 		return
-	_room_settings_open = true
-	_refresh()
+	if auto_smoke or transition_wipe == null:
+		_room_settings_open = true
+		_refresh()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(func() -> void:
+		if game.phase == "lobby":
+			_room_settings_open = true
+			_refresh()
+			_play_settings_enter(),
+		Vector2(-0.885, 0.465))
 
 func _on_close_room_settings() -> void:
-	_room_settings_open = false
-	_refresh()
+	if not _room_settings_open:
+		return
+	if auto_smoke or transition_wipe == null:
+		_room_settings_open = false
+		_refresh()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(func() -> void:
+		_room_settings_open = false
+		_refresh(),
+		Vector2(0.885, -0.465))
 
 func _on_room_code_edited(new_text: String) -> void:
 	var upper := new_text.to_upper()
@@ -195,16 +245,22 @@ func _on_copy_room_code() -> void:
 func _port() -> int:
 	return clampi(int(port_input.text), 1, 65535)
 
-func _on_lives_changed(value: float) -> void:
-	game.set_initial_lives(int(value))
+func _on_select_classic_mode() -> void:
+	game.set_game_mode(Rules.Mode.CLASSIC)
+
+func _on_select_greed_mode() -> void:
+	game.set_game_mode(Rules.Mode.GREED)
+
+func _on_lives_changed(value: int) -> void:
+	game.set_initial_lives(value)
 
 func _on_transfer_owner() -> void:
-	var target := member_choice.get_selected_id()
+	var target: int = member_strip.get_selected_id()
 	if target > 0:
 		game.manage_member("transfer_owner", target)
 
 func _on_remove_member() -> void:
-	var target := member_choice.get_selected_id()
+	var target: int = member_strip.get_selected_id()
 	if target > 0:
 		game.manage_member("remove_member", target)
 
@@ -234,6 +290,10 @@ func _refresh() -> void:
 	var show_mode_menu: bool = not mode_selected and disconnected
 	var show_settings_page: bool = in_lobby and _room_settings_open
 	var show_online_menu: bool = not show_mode_menu and not in_match and not show_settings_page
+
+	var prev_online_visible: bool = _was_online_visible
+	var prev_in_match: bool = _was_in_match
+	var prev_stage: String = _active_online_stage
 
 	mode_menu.visible = show_mode_menu
 	online_menu.visible = show_online_menu
@@ -283,6 +343,8 @@ func _refresh() -> void:
 	dispatch_stage.visible = game.phase == "connected"
 	lobby_stage.visible = in_lobby
 
+	var next_stage: String = "lobby" if in_lobby else ("dispatch" if game.phase == "connected" else ("connect" if show_connect else ""))
+
 	var busy: bool = game.phase in ["connecting", "reconnecting"]
 	online_backdrop.active_pulse = show_online_menu and busy
 	if show_connect:
@@ -302,6 +364,19 @@ func _refresh() -> void:
 	if in_lobby:
 		_refresh_lobby()
 
+	# 联机菜单动态转场：入场铺开 / 黑底三阶段切换 / 联机大厅进入对局揭幕
+	if not auto_smoke:
+		if show_online_menu and not prev_online_visible:
+			_play_online_enter(_stage_control(next_stage))
+		elif show_online_menu and prev_online_visible and next_stage != prev_stage:
+			_play_online_stage_switch(_stage_control(next_stage), next_stage == "lobby")
+		elif in_match and not prev_in_match and game.role == "client" and transition_wipe != null:
+			transition_wipe.play_reveal(Vector2(-0.885, 0.465))
+
+	_was_online_visible = show_online_menu
+	_was_in_match = in_match
+	_active_online_stage = next_stage if show_online_menu else ""
+
 	if match_view.visible and not in_match:
 		match_view.reset()
 	match_view.visible = in_match
@@ -314,10 +389,102 @@ func _refresh() -> void:
 		print("TURN_SMOKE_FINAL peer=%d phase=%s" % [game.local_id(), final_phase])
 		get_tree().create_timer(0.8).timeout.connect(func() -> void: get_tree().quit(0 if final_phase == "ended" else 5))
 
+func _stage_control(stage_name: String) -> Control:
+	match stage_name:
+		"dispatch":
+			return dispatch_stage
+		"lobby":
+			return lobby_stage
+		_:
+			return connect_stage
+
+func _reset_online_offsets() -> void:
+	var controls: Array[Control] = [
+		online_top_utility, online_white_header, connect_stage, dispatch_stage, lobby_stage
+	]
+	for ctrl: Control in controls:
+		if is_instance_valid(ctrl):
+			ctrl.offset_left = 0.0
+			ctrl.offset_right = 0.0
+			ctrl.offset_top = 0.0
+			ctrl.offset_bottom = 0.0
+			ctrl.modulate.a = 1.0
+
+func _play_online_enter(active_stage: Control) -> void:
+	if _online_anim != null and _online_anim.is_valid():
+		_online_anim.kill()
+	_reset_online_offsets()
+	online_backdrop.play_enter()
+
+	online_top_utility.offset_top = -14.0
+	online_top_utility.offset_bottom = -14.0
+	online_top_utility.modulate.a = 0.0
+
+	online_white_header.offset_left = -24.0
+	online_white_header.offset_right = -24.0
+	online_white_header.modulate.a = 0.0
+
+	if is_instance_valid(active_stage):
+		active_stage.offset_left = 34.0
+		active_stage.offset_right = 34.0
+		active_stage.modulate.a = 0.0
+
+	_online_anim = create_tween()
+	_online_anim.set_parallel(true)
+	_online_anim.tween_property(online_top_utility, "offset_top", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.06)
+	_online_anim.tween_property(online_top_utility, "offset_bottom", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.06)
+	_online_anim.tween_property(online_top_utility, "modulate:a", 1.0, 0.20).set_delay(0.06)
+
+	_online_anim.tween_property(online_white_header, "offset_left", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.04)
+	_online_anim.tween_property(online_white_header, "offset_right", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.04)
+	_online_anim.tween_property(online_white_header, "modulate:a", 1.0, 0.22).set_delay(0.04)
+
+	if is_instance_valid(active_stage):
+		_online_anim.tween_property(active_stage, "offset_left", 0.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.09)
+		_online_anim.tween_property(active_stage, "offset_right", 0.0, 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.09)
+		_online_anim.tween_property(active_stage, "modulate:a", 1.0, 0.22).set_delay(0.09)
+
+func _play_online_stage_switch(active_stage: Control, entering_lobby: bool) -> void:
+	if _online_anim != null and _online_anim.is_valid():
+		_online_anim.kill()
+	_reset_online_offsets()
+	online_backdrop.play_slash()
+
+	online_white_header.offset_left = -12.0
+	online_white_header.offset_right = -12.0
+	online_white_header.modulate.a = 0.65
+
+	if is_instance_valid(active_stage):
+		active_stage.offset_left = 30.0
+		active_stage.offset_right = 30.0
+		active_stage.modulate.a = 0.0
+
+	_online_anim = create_tween()
+	_online_anim.set_parallel(true)
+	_online_anim.tween_property(online_white_header, "offset_left", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_online_anim.tween_property(online_white_header, "offset_right", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_online_anim.tween_property(online_white_header, "modulate:a", 1.0, 0.16)
+
+	if is_instance_valid(active_stage):
+		_online_anim.tween_property(active_stage, "offset_left", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.03)
+		_online_anim.tween_property(active_stage, "offset_right", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.03)
+		_online_anim.tween_property(active_stage, "modulate:a", 1.0, 0.18).set_delay(0.03)
+
+	if entering_lobby:
+		lobby_code_bar.modulate.a = 0.0
+		_online_anim.tween_property(lobby_code_bar, "modulate:a", 1.0, 0.22).set_delay(0.06)
+
+func _play_settings_enter() -> void:
+	if _settings_anim != null and _settings_anim.is_valid():
+		_settings_anim.kill()
+	room_settings_page.modulate.a = 0.0
+	_settings_anim = create_tween()
+	_settings_anim.tween_property(room_settings_page, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.04)
+
 func _refresh_lobby() -> void:
 	var code_str: String = game.room_code if not game.room_code.is_empty() else "------"
 	room_code_display.text = code_str
-	settings_room_code.text = "ROOM %s" % code_str
+	settings_room_code.text = "[ ROOM %s ]" % code_str
 	seat_counter.text = "%d / %d 席" % [game.members.size(), Rules.MAX_PLAYERS]
 
 	if game.game_mode == Rules.Mode.GREED:
@@ -368,31 +535,34 @@ func _refresh_lobby() -> void:
 	else:
 		start_hint.text = "全员已就绪，等待房主宣布开局。"
 
-	# 独立房间设置页内容同步
-	settings_notice.text = "房主修改规则或调度席位后，将实时同步给所有同桌代表。" if is_host else "仅房主可修改房间议程与席位，当前为只读视图。"
-	var selected_member := member_choice.get_selected_id()
-	member_choice.clear()
+	# 独立房间设置页内容同步（统一手裁纸条与选项条控件）
+	settings_notice.text = "房主修改规则或调度席位后，将实时同步给所有同桌代表" if is_host else "仅房主可修改房间议程与席位，当前为只读视图"
+	settings_classic_btn.selected = game.game_mode == Rules.Mode.CLASSIC
+	settings_classic_btn.disabled = not is_host
+	settings_greed_btn.selected = game.game_mode == Rules.Mode.GREED
+	settings_greed_btn.disabled = not is_host
+
+	lives_strip.visible = game.game_mode == Rules.Mode.CLASSIC
+	lives_strip.set_value_no_signal(int(game.initial_lives))
+	lives_strip.editable = is_host
+
+	var selected_member: int = member_strip.get_selected_id()
+	member_strip.clear_items()
 	for member_var in game.members:
 		var member: Dictionary = member_var
 		var id: int = int(member["id"])
 		if id != game.local_id() and bool(member.get("online", true)):
-			member_choice.add_item(str(member["name"]), id)
-	if selected_member > 0 and member_choice.get_item_index(selected_member) >= 0:
-		member_choice.select(member_choice.get_item_index(selected_member))
-	var show_admin: bool = is_host and member_choice.item_count > 0
-	member_admin.visible = show_admin
-	admin_empty_hint.visible = not show_admin
-	admin_empty_hint.text = "当前房间内没有其他可调度的在线成员。" if is_host else "仅房主可执行转交房主或移出成员操作。"
+			member_strip.add_item(str(member["name"]), id)
+	if selected_member > 0:
+		member_strip.select_by_id(selected_member)
 
-	mode_picker.select(mode_picker.get_item_index(game.game_mode))
-	mode_picker.disabled = not is_host
-	if game.game_mode == Rules.Mode.GREED:
-		mode_summary.text = "贪婪模式：攒满 1000r 筹码体面退场；被指中则筹码清零但保留席位，商店半价。"
-	else:
-		mode_summary.text = "经典模式：被指针指中扣 1 点生命，归零即淘汰；留到最后者胜。"
-	lives_row.visible = game.game_mode == Rules.Mode.CLASSIC
-	lives_spin.set_value_no_signal(float(game.initial_lives))
-	lives_spin.editable = is_host
+	var has_target: bool = member_strip.get_item_count() > 0
+	var can_admin: bool = is_host and has_target
+	member_strip.editable = can_admin
+	transfer_owner_btn.disabled = not can_admin
+	remove_member_btn.disabled = not can_admin
+	admin_empty_hint.visible = not can_admin
+	admin_empty_hint.text = "当前房间内没有其他可调度的在线成员。" if is_host else "仅房主可执行转交房主或移出成员操作。"
 
 func _process(_delta: float) -> void:
 	if not auto_smoke or auto_finished:

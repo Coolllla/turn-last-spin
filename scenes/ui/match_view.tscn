@@ -12,16 +12,20 @@
 [ext_resource type="Script" uid="uid://cqkj8o2tgi8wd" path="res://scripts/ui/round_heading.gd" id="12_heading"]
 [ext_resource type="Script" path="res://scripts/ui/editorial_paper.gd" id="13_paper"]
 [ext_resource type="Script" path="res://scripts/ui/editorial_box.gd" id="14_box"]
+[ext_resource type="SystemFont" path="res://ui/fonts/cjk_serif.tres" id="9_cjk_serif"]
+[ext_resource type="SystemFont" path="res://ui/fonts/cjk_sans.tres" id="9_cjk_sans"]
 
 [sub_resource type="SystemFont" id="EditorialSerif"]
 font_names = PackedStringArray("Georgia", "Bodoni MT", "Times New Roman", "serif")
 font_weight = 700
 subpixel_positioning = 0
+fallbacks = Array[Font]([ExtResource("9_cjk_serif")])
 
 [sub_resource type="SystemFont" id="EditorialMono"]
 font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
 font_weight = 700
 subpixel_positioning = 0
+fallbacks = Array[Font]([ExtResource("9_cjk_sans")])
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
