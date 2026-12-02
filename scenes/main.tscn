@@ -1,20 +1,863 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://c2h1l5ohyaf0r"]
 
-[ext_resource type="Script" path="res://scripts/ui/main.gd" id="1_ui"]
-[ext_resource type="Script" path="res://scripts/network/net_bridge.gd" id="2_net"]
-[ext_resource type="Script" path="res://scripts/session/game_session.gd" id="3_session"]
+[ext_resource type="Script" uid="uid://13y5gxuxplx4" path="res://scripts/ui/main.gd" id="1_ui"]
+[ext_resource type="Script" uid="uid://cwb3i8661dyg3" path="res://scripts/network/net_bridge.gd" id="2_net"]
+[ext_resource type="Script" uid="uid://cxatrsesl37eg" path="res://scripts/session/game_session.gd" id="3_session"]
+[ext_resource type="PackedScene" uid="uid://ky661k0wxs7n" path="res://scenes/ui/match_view.tscn" id="4_match"]
+[ext_resource type="PackedScene" uid="uid://btk0fpkcd5rcp" path="res://scenes/ui/mode_menu.tscn" id="5_menu"]
+[ext_resource type="Script" uid="uid://cqrc0bp7kkcn1" path="res://scripts/core/economy_settings.gd" id="6_economy"]
+[ext_resource type="Theme" uid="uid://daj6mxbdagpdl" path="res://ui/editorial_theme.tres" id="7_theme"]
+[ext_resource type="Script" uid="uid://dood2nf0y4a72" path="res://scripts/ui/editorial_paper.gd" id="8_paper"]
+[ext_resource type="Script" uid="uid://dmx8g3c5e6l8b" path="res://scripts/ui/editorial_box.gd" id="9_box"]
+[ext_resource type="Script" uid="uid://bp8r54tue0jti" path="res://scripts/ui/online_backdrop.gd" id="10_backdrop"]
+[ext_resource type="Script" uid="uid://4d1hgqmd6vu4" path="res://scripts/ui/editorial_menu_item.gd" id="11_menu_item"]
+[ext_resource type="Texture2D" uid="uid://bhcoq7ms30nse" path="res://assets/ui/online_shaped.png" id="12_online_art"]
 
-[node name="Main" type="Control"]
+[sub_resource type="Resource" id="Resource_economy"]
+script = ExtResource("6_economy")
+
+[sub_resource type="SystemFont" id="EditorialMono"]
+font_names = PackedStringArray("Courier New", "Cascadia Mono", "Consolas", "monospace")
+font_weight = 700
+subpixel_positioning = 0
+
+[sub_resource type="SystemFont" id="EditorialSerif"]
+font_names = PackedStringArray("Georgia", "Bodoni MT", "Times New Roman", "serif")
+font_weight = 700
+subpixel_positioning = 0
+
+[sub_resource type="StyleBoxFlat" id="DarkInputNormal"]
+content_margin_left = 4.0
+content_margin_top = 6.0
+content_margin_right = 4.0
+content_margin_bottom = 6.0
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 2
+border_color = Color(0.980392, 0.972549, 0.94902, 0.42)
+
+[sub_resource type="StyleBoxFlat" id="DarkInputReadOnly"]
+content_margin_left = 4.0
+content_margin_top = 6.0
+content_margin_right = 4.0
+content_margin_bottom = 6.0
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 1
+border_color = Color(0.980392, 0.972549, 0.94902, 0.2)
+
+[sub_resource type="StyleBoxFlat" id="DarkInputFocus"]
+content_margin_left = 4.0
+content_margin_top = 6.0
+content_margin_right = 4.0
+content_margin_bottom = 6.0
+bg_color = Color(0.980392, 0.972549, 0.94902, 0.06)
+border_width_bottom = 2
+border_color = Color(0.768627, 0.141176, 0.215686, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
+
+[sub_resource type="StyleBoxLine" id="DarkRule"]
+color = Color(0.980392, 0.972549, 0.94902, 0.2)
+thickness = 1
+
+[sub_resource type="StyleBoxFlat" id="DarkGhostNormal"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 1
+border_color = Color(0.980392, 0.972549, 0.94902, 0.28)
+
+[sub_resource type="StyleBoxFlat" id="DarkGhostHover"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 2
+border_color = Color(0.768627, 0.141176, 0.215686, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings_left"]
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings_right"]
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+
+[node name="Main" type="Control" unique_id=1262157716]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("7_theme")
 script = ExtResource("1_ui")
 
-[node name="Net" type="Node" parent="."]
+[node name="Net" type="Node" parent="." unique_id=1041160354]
 script = ExtResource("2_net")
 
-[node name="Session" type="Node" parent="."]
+[node name="Session" type="Node" parent="." unique_id=1044598024]
 script = ExtResource("3_session")
+economy_settings = SubResource("Resource_economy")
+
+[node name="Background" type="Control" parent="." unique_id=1740488825]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_paper")
+
+[node name="ModeMenu" parent="." unique_id=1223306581 instance=ExtResource("5_menu")]
+visible = false
+layout_mode = 1
+
+[node name="OnlineMenu" type="Control" parent="." unique_id=2111585017]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OnlineBackdrop" type="Control" parent="OnlineMenu" unique_id=2147382391]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_backdrop")
+illustration = ExtResource("12_online_art")
+
+[node name="TopUtility" type="HBoxContainer" parent="OnlineMenu" unique_id=1856023034]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.42
+anchor_top = 0.04
+anchor_right = 0.96
+anchor_bottom = 0.105
+grow_horizontal = 0
+theme_override_constants/separation = 16
+alignment = 2
+
+[node name="PeerMeta" type="Label" parent="OnlineMenu/TopUtility" unique_id=292877799]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 12
+text = "离线"
+
+[node name="MenuButton" type="Button" parent="OnlineMenu/TopUtility" unique_id=224163666]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"GhostButton"
+theme_override_font_sizes/font_size = 14
+text = "←  返回主菜单"
+
+[node name="LeaveRoom" type="Button" parent="OnlineMenu/TopUtility" unique_id=255512655]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"GhostButton"
+theme_override_font_sizes/font_size = 14
+text = "←  离开房间"
+
+[node name="WhiteHeader" type="VBoxContainer" parent="OnlineMenu" unique_id=1018876694]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.41
+anchor_top = 0.08
+anchor_right = 0.84
+anchor_bottom = 0.36
+theme_override_constants/separation = 6
+
+[node name="Eyebrow" type="Label" parent="OnlineMenu/WhiteHeader" unique_id=550983773]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 11
+text = "|| HOTLINE DISPATCH  ·  PROTOCOL v4"
+
+[node name="OnlineTitle" type="Label" parent="OnlineMenu/WhiteHeader" unique_id=2121752360]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.0862745, 0.0823529, 0.0784314, 1)
+theme_override_fonts/font = SubResource("EditorialSerif")
+theme_override_font_sizes/font_size = 38
+text = "专服接线台"
+
+[node name="StageBadge" type="Label" parent="OnlineMenu/WhiteHeader" unique_id=1074002720]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 12
+text = "♦  ONLINE TERMINAL"
+
+[node name="LobbyCodeBar" type="HBoxContainer" parent="OnlineMenu/WhiteHeader"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RoomCodeDisplay" type="Label" parent="OnlineMenu/WhiteHeader/LobbyCodeBar" unique_id=739955265]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 28
+text = "------"
+
+[node name="CopyCodeButton" type="Button" parent="OnlineMenu/WhiteHeader/LobbyCodeBar" unique_id=753363091]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_default_cursor_shape = 2
+theme_type_variation = &"GhostButton"
+theme_override_font_sizes/font_size = 12
+text = "复制暗码"
+
+[node name="SeatCounter" type="Label" parent="OnlineMenu/WhiteHeader/LobbyCodeBar" unique_id=448027064]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 13
+text = "0 / 12 席"
+
+[node name="LobbyProtocolLine" type="Label" parent="OnlineMenu/WhiteHeader"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 12
+text = "当前议程：经典模式 · 初始生命 1"
+
+[node name="StatusRibbon" type="HBoxContainer" parent="OnlineMenu/WhiteHeader" unique_id=44896070]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusPrefix" type="Label" parent="OnlineMenu/WhiteHeader/StatusRibbon" unique_id=1130784591]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 12
+text = "DISPATCH //"
+
+[node name="Message" type="Label" parent="OnlineMenu/WhiteHeader/StatusRibbon" unique_id=1127477202]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.0862745, 0.0823529, 0.0784314, 1)
+theme_override_font_sizes/font_size = 13
+text = "等待连接专服。"
+autowrap_mode = 3
+
+[node name="DarkZone" type="Control" parent="OnlineMenu" unique_id=194550119]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.598
+anchor_top = 0.525
+anchor_right = 0.96
+anchor_bottom = 0.962
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="ConnectStage" type="VBoxContainer" parent="OnlineMenu/DarkZone" unique_id=1388378977]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="ZoneTag" type="Label" parent="OnlineMenu/DarkZone/ConnectStage" unique_id=1035191079]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 11
+text = "♦  LINE PARAMETERS  //  拨号参数"
+
+[node name="ConnectionRow" type="HBoxContainer" parent="OnlineMenu/DarkZone/ConnectStage" unique_id=1602670424]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="AddrCol" type="VBoxContainer" parent="OnlineMenu/DarkZone/ConnectStage/ConnectionRow" unique_id=751779712]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="AddressLabel" type="Label" parent="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/AddrCol" unique_id=1750315686]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.713726, 0.686275, 0.635294, 1)
+theme_override_font_sizes/font_size = 12
+text = "专服地址（WSS / 本机 IP）"
+
+[node name="AddressInput" type="LineEdit" parent="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/AddrCol" unique_id=1670139932]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 40)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.980392, 0.972549, 0.94902, 1)
+theme_override_colors/font_uneditable_color = Color(0.65, 0.62, 0.57, 1)
+theme_override_colors/font_placeholder_color = Color(0.58, 0.55, 0.5, 1)
+theme_override_colors/caret_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("DarkInputNormal")
+theme_override_styles/read_only = SubResource("DarkInputReadOnly")
+theme_override_styles/focus = SubResource("DarkInputFocus")
+text = "127.0.0.1"
+placeholder_text = "wss://... 或 127.0.0.1"
+
+[node name="PortCol" type="VBoxContainer" parent="OnlineMenu/DarkZone/ConnectStage/ConnectionRow" unique_id=408729900]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PortLabel" type="Label" parent="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/PortCol" unique_id=1142774841]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.713726, 0.686275, 0.635294, 1)
+theme_override_font_sizes/font_size = 12
+text = "端口"
+
+[node name="PortInput" type="LineEdit" parent="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/PortCol" unique_id=1563670917]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 40)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.980392, 0.972549, 0.94902, 1)
+theme_override_colors/font_uneditable_color = Color(0.65, 0.62, 0.57, 1)
+theme_override_colors/caret_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("DarkInputNormal")
+theme_override_styles/read_only = SubResource("DarkInputReadOnly")
+theme_override_styles/focus = SubResource("DarkInputFocus")
+text = "24680"
+
+[node name="NetworkHint" type="Label" parent="OnlineMenu/DarkZone/ConnectStage" unique_id=1057351490]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.580392, 0.552941, 0.501961, 1)
+theme_override_font_sizes/font_size = 12
+text = "公网使用 wss:// 域名或证书地址；本机测试填 127.0.0.1。"
+autowrap_mode = 3
+
+[node name="ConnectGap" type="Control" parent="OnlineMenu/DarkZone/ConnectStage" unique_id=373175001]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="HostButton" type="Button" parent="OnlineMenu/DarkZone/ConnectStage" unique_id=1300572074]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+accessibility_name = "连接专服"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+title_text = "连接专服"
+english_tag = "DIAL SERVER"
+hover_note = "拨通圆桌专线，随后创建房间或凭暗码入席"
+ink_seed = 29
+dark_surface = true
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="DispatchStage" type="VBoxContainer" parent="OnlineMenu/DarkZone" unique_id=43001559]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="CreateRoomButton" type="Button" parent="OnlineMenu/DarkZone/DispatchStage" unique_id=112540981]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+accessibility_name = "创建新房间"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+title_text = "创建新房间"
+english_tag = "HOST TABLE"
+hover_note = "担任房主，自动签发 6 位暗码（最多 12 席）"
+title_size = 23
+ink_seed = 41
+dark_surface = true
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="DispatchRule" type="HSeparator" parent="OnlineMenu/DarkZone/DispatchStage" unique_id=765232843]
+layout_mode = 2
+theme_override_styles/separator = SubResource("DarkRule")
+
+[node name="JoinButton" type="Button" parent="OnlineMenu/DarkZone/DispatchStage" unique_id=1796960301]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+accessibility_name = "凭暗码入席"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+index_code = "02"
+title_text = "凭暗码入席"
+english_tag = "JOIN ROOM"
+hover_note = "输入房主提供的 6 位暗码，立即进入圆桌大厅"
+hover_effect = 1
+title_size = 23
+ink_seed = 67
+dark_surface = true
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="CodeRow" type="VBoxContainer" parent="OnlineMenu/DarkZone/DispatchStage" unique_id=520851940]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CodeCaption" type="Label" parent="OnlineMenu/DarkZone/DispatchStage/CodeRow" unique_id=2106144669]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.713726, 0.686275, 0.635294, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 11
+text = "ROOM CODE  //  输入 6 位入会暗码"
+
+[node name="RoomCodeInput" type="LineEdit" parent="OnlineMenu/DarkZone/DispatchStage/CodeRow" unique_id=452314]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.980392, 0.972549, 0.94902, 1)
+theme_override_colors/font_placeholder_color = Color(0.55, 0.52, 0.47, 1)
+theme_override_colors/caret_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("DarkInputNormal")
+theme_override_styles/focus = SubResource("DarkInputFocus")
+placeholder_text = "XXXXXX"
+max_length = 6
+
+[node name="DisconnectButton" type="Button" parent="OnlineMenu/DarkZone/DispatchStage" unique_id=1771966785]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.713726, 0.686275, 0.635294, 1)
+theme_override_colors/font_pressed_color = Color(0.980392, 0.972549, 0.94902, 1)
+theme_override_colors/font_hover_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("DarkGhostNormal")
+theme_override_styles/pressed = SubResource("DarkGhostHover")
+theme_override_styles/hover = SubResource("DarkGhostHover")
+text = "×  断开专服并更换地址"
+
+[node name="LobbyStage" type="VBoxContainer" parent="OnlineMenu/DarkZone" unique_id=632700486]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="RosterHeading" type="Label" parent="OnlineMenu/DarkZone/LobbyStage"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 11
+text = "♦  ATTENDEES  //  圆桌出席名单"
+
+[node name="Roster" type="Label" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=1223826888]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "房间成员"
+
+[node name="MemberScroll" type="ScrollContainer" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=1594359199]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="MemberList" type="VBoxContainer" parent="OnlineMenu/DarkZone/LobbyStage/MemberScroll" unique_id=255487550]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="LobbyRule" type="HSeparator" parent="OnlineMenu/DarkZone/LobbyStage"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("DarkRule")
+
+[node name="StartHint" type="Label" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=744874158]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.627451, 0.580392, 1)
+theme_override_font_sizes/font_size = 11
+text = "等待所有代表盖章就绪。"
+autowrap_mode = 3
+
+[node name="ReadyButton" type="Button" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=148112763]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+accessibility_name = "盖章准备"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+index_code = "01"
+title_text = "盖章准备"
+english_tag = "READY UP"
+hover_effect = 1
+title_size = 20
+ink_seed = 81
+dark_surface = true
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="StartButton" type="Button" parent="OnlineMenu/DarkZone/LobbyStage" unique_id=2093793226]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+accessibility_name = "房主开始对局"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+index_code = "02"
+title_text = "房主开始对局"
+english_tag = "START MATCH"
+hover_effect = 0
+title_size = 20
+ink_seed = 97
+dark_surface = true
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="RoomSettingsButton" type="Button" parent="OnlineMenu/DarkZone/LobbyStage"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+accessibility_name = "房间设置"
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+index_code = "03"
+title_text = "房间设置"
+english_tag = "ROOM PROTOCOL"
+stamp_tag = "议程"
+hover_effect = 2
+title_size = 18
+ink_seed = 113
+dark_surface = true
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="RoomSettingsPage" type="MarginContainer" parent="." unique_id=921144378]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 74
+theme_override_constants/margin_top = 46
+theme_override_constants/margin_right = 74
+theme_override_constants/margin_bottom = 48
+
+[node name="Layout" type="VBoxContainer" parent="RoomSettingsPage" unique_id=1821305221]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Masthead" type="HBoxContainer" parent="RoomSettingsPage/Layout" unique_id=2080250187]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Headline" type="Label" parent="RoomSettingsPage/Layout/Masthead" unique_id=725670986]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.0862745, 0.0823529, 0.0784314, 1)
+theme_override_fonts/font = SubResource("EditorialSerif")
+theme_override_font_sizes/font_size = 28
+text = "房间议程设置"
+
+[node name="SettingsBadge" type="Label" parent="RoomSettingsPage/Layout/Masthead" unique_id=252200812]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 12
+text = "♦  HOST PROTOCOL & SEAT ADMIN"
+
+[node name="Spacer" type="Control" parent="RoomSettingsPage/Layout/Masthead" unique_id=1968011289]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SettingsRoomCode" type="Label" parent="RoomSettingsPage/Layout/Masthead"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 13
+text = "ROOM ------"
+
+[node name="CloseSettingsTop" type="Button" parent="RoomSettingsPage/Layout/Masthead"]
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"GhostButton"
+theme_override_font_sizes/font_size = 14
+text = "←  返回房间"
+
+[node name="HeaderRule" type="HSeparator" parent="RoomSettingsPage/Layout" unique_id=1466266857]
+layout_mode = 2
+
+[node name="SettingsNotice" type="Label" parent="RoomSettingsPage/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 13
+text = "房主修改后将实时同步给所有同桌代表。"
+
+[node name="Columns" type="HBoxContainer" parent="RoomSettingsPage/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 28
+
+[node name="ProtocolPanel" type="PanelContainer" parent="RoomSettingsPage/Layout/Columns" unique_id=445816127]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.15
+theme_override_styles/panel = SubResource("StyleBoxEmpty_settings_left")
+script = ExtResource("9_box")
+ink_seed = 73
+double_frame = true
+padding_h = 28
+padding_v = 24
+
+[node name="VBox" type="VBoxContainer" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel" unique_id=2063085856]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Eyebrow" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=284984679]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 11
+text = "01  ♦  GAME RULES // 对局规则"
+
+[node name="ModeLabel" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=319451138]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "对局模式"
+
+[node name="GameMode" type="OptionButton" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=902211441]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+
+[node name="ModeSummary" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=1896681059]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 13
+text = "经典模式：被指中扣生命，归零离席，最终存活者胜。"
+autowrap_mode = 3
+
+[node name="LivesRule" type="HSeparator" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox"]
+layout_mode = 2
+
+[node name="LivesRow" type="HBoxContainer" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox" unique_id=1842406676]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LivesLabel" type="Label" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox/LivesRow" unique_id=1692629140]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "初始生命（全员相同，开局后锁定）"
+
+[node name="LivesSpin" type="SpinBox" parent="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox/LivesRow" unique_id=1019280442]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(116, 40)
+layout_mode = 2
+min_value = 1.0
+max_value = 5.0
+value = 1.0
+
+[node name="AdminPanel" type="PanelContainer" parent="RoomSettingsPage/Layout/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxEmpty_settings_right")
+script = ExtResource("9_box")
+ink_seed = 91
+padding_h = 28
+padding_v = 24
+
+[node name="VBox" type="VBoxContainer" parent="RoomSettingsPage/Layout/Columns/AdminPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Eyebrow" type="Label" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_fonts/font = SubResource("EditorialMono")
+theme_override_font_sizes/font_size = 11
+text = "02  ♦  SEAT CONTROL // 房主席位调度"
+
+[node name="AdminEmptyHint" type="Label" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 13
+text = "当前房间内没有其他可调度的在线成员。"
+autowrap_mode = 3
+
+[node name="MemberAdmin" type="VBoxContainer" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox" unique_id=1834555886]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AdminTitle" type="Label" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin" unique_id=274969068]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "选择在线成员"
+
+[node name="MemberChoice" type="OptionButton" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin" unique_id=1018649011]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+
+[node name="AdminButtons" type="HBoxContainer" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin" unique_id=1827721320]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TransferOwner" type="Button" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons" unique_id=1631355658]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_type_variation = &"InkButton"
+theme_override_font_sizes/font_size = 14
+text = "转交房主"
+
+[node name="RemoveMember" type="Button" parent="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons" unique_id=1120841]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+text = "移出成员"
+
+[node name="FooterBar" type="HBoxContainer" parent="RoomSettingsPage/Layout"]
+layout_mode = 2
+alignment = 2
+
+[node name="CloseSettingsBottom" type="Button" parent="RoomSettingsPage/Layout/FooterBar"]
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover_pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+script = ExtResource("11_menu_item")
+index_code = "←"
+title_text = "完成并返回房间"
+english_tag = "BACK TO LOBBY"
+hover_effect = 0
+title_size = 20
+ink_seed = 127
+mono_font = SubResource("EditorialMono")
+serif_font = SubResource("EditorialSerif")
+
+[node name="MatchView" parent="." unique_id=1896713183 instance=ExtResource("4_match")]
+visible = false
+layout_mode = 1
+
+[connection signal="pressed" from="OnlineMenu/TopUtility/MenuButton" to="." method="_on_menu"]
+[connection signal="pressed" from="OnlineMenu/TopUtility/LeaveRoom" to="." method="_on_leave_room"]
+[connection signal="pressed" from="OnlineMenu/WhiteHeader/LobbyCodeBar/CopyCodeButton" to="." method="_on_copy_room_code"]
+[connection signal="text_submitted" from="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/AddrCol/AddressInput" to="." method="_on_connect_submitted"]
+[connection signal="text_submitted" from="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/PortCol/PortInput" to="." method="_on_connect_submitted"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/ConnectStage/HostButton" to="." method="_on_host"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/DispatchStage/CreateRoomButton" to="." method="_on_create_room"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/DispatchStage/JoinButton" to="." method="_on_join"]
+[connection signal="text_submitted" from="OnlineMenu/DarkZone/DispatchStage/CodeRow/RoomCodeInput" to="." method="_on_join_submitted"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/DispatchStage/DisconnectButton" to="." method="_on_disconnect"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/ReadyButton" to="." method="_on_ready"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/StartButton" to="." method="_on_start"]
+[connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/RoomSettingsButton" to="." method="_on_open_room_settings"]
+[connection signal="pressed" from="RoomSettingsPage/Layout/Masthead/CloseSettingsTop" to="." method="_on_close_room_settings"]
+[connection signal="value_changed" from="RoomSettingsPage/Layout/Columns/ProtocolPanel/VBox/LivesRow/LivesSpin" to="." method="_on_lives_changed"]
+[connection signal="pressed" from="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons/TransferOwner" to="." method="_on_transfer_owner"]
+[connection signal="pressed" from="RoomSettingsPage/Layout/Columns/AdminPanel/VBox/MemberAdmin/AdminButtons/RemoveMember" to="." method="_on_remove_member"]
+[connection signal="pressed" from="RoomSettingsPage/Layout/FooterBar/CloseSettingsBottom" to="." method="_on_close_room_settings"]
