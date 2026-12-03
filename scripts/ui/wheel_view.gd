@@ -17,6 +17,10 @@ var start_index: int = -1
 var target_index: int = -1
 var center_caption: String = ""
 var center_steps: String = "—"
+var counted_card := Vector2i(-1, -1):
+	set(value):
+		counted_card = value
+		queue_redraw()
 var countdown_seconds: int = -1:
 	set(value):
 		if countdown_seconds != value:
@@ -49,9 +53,13 @@ var table_cards: Dictionary = {}:
 	set(value):
 		table_cards = value
 		queue_redraw()
-var self_deal: Dictionary = {}:
+var confirmed_ids: Array = []:
 	set(value):
-		self_deal = value
+		confirmed_ids = value
+		queue_redraw()
+var self_deals: Array = []:
+	set(value):
+		self_deals = value
 		queue_redraw()
 
 var _placements: Dictionary = {}
@@ -317,9 +325,14 @@ func _draw_bureaucrats_ring(center: Vector2, radius: float) -> void:
 		# 本人在正下方只露出一双按在桌沿上的手和肩线，给下方手牌扇区让出空间
 		var rim_pos := center + dir * (radius + (14.0 if not is_local else 10.0) * figure_scale)
 		var shake := Vector2.ZERO
-		if is_hit and not hit_defended:
+		if is_hit and not hit_defended and center_caption != "基础位移":
 			shake = dir.orthogonal() * (sin(float(_boil_frame) * 2.1 + float(id)) * 2.5)
 		_draw_topdown_bureaucrat(rim_pos + shake, angle, figure_scale, id, alive, is_local, is_hit)
+		if id in confirmed_ids:
+			var badge := rim_pos + dir * 38.0 * figure_scale
+			draw_circle(badge, 10.0, Ink.PAPER_CARD)
+			draw_arc(badge, 10.0, 0.0, TAU, 24, Ink.INK, 1.4, true)
+			draw_polyline(PackedVector2Array([badge + Vector2(-4, 0), badge + Vector2(-1, 3), badge + Vector2(5, -4)]), Ink.CRIMSON, 2.1, true)
 
 func _draw_topdown_bureaucrat(pos: Vector2, seat_ang: float, s: float, id: int,
 		alive: bool, is_local: bool, is_hit: bool) -> void:
@@ -497,9 +510,9 @@ func _draw_table_cards(center: Vector2, radius: float) -> void:
 				extent.x = maxf(3.0, extent.x * absf(cos(play_progress * PI)))
 				face_up = face_up and play_progress >= 0.5
 
-			_draw_table_card(xform, extent, card, face_up)
+			_draw_table_card(xform, extent, card, face_up, counted_card == Vector2i(id, slot))
 
-func _draw_table_card(xform: Transform2D, extent: Vector2, card: Dictionary, face_up: bool) -> void:
+func _draw_table_card(xform: Transform2D, extent: Vector2, card: Dictionary, face_up: bool, counted: bool = false) -> void:
 	var rect := Rect2(-extent * 0.5, extent)
 	var shadow_xf := xform
 	shadow_xf.origin += Vector2(2.5, 3.0)
@@ -510,6 +523,8 @@ func _draw_table_card(xform: Transform2D, extent: Vector2, card: Dictionary, fac
 		_draw_card_face_mini(rect, card, true)
 	else:
 		_draw_card_back_mini(rect, 1)
+	if counted:
+		draw_rect(rect.grow(3.0), Ink.CRIMSON, false, 2.5)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw_seat_plates(center: Vector2, radius: float) -> void:
@@ -669,7 +684,6 @@ func _draw_seat_plates(center: Vector2, radius: float) -> void:
 		var ch: float = float(e["card_h"])
 		var gap: float = float(e["card_gap"])
 		var cols_limit: int = int(e["max_cols"])
-		var dealt_id: int = int(seat.get("dealt_id", -1))
 
 		if visible_cards.is_empty():
 			Ink.draw_centered_text(self, _ui_font, "无手牌",
@@ -687,7 +701,7 @@ func _draw_seat_plates(center: Vector2, radius: float) -> void:
 				var cy := sep_y + 7.0 + float(row) * (ch + 4.0)
 				var c_rect := Rect2(Vector2(cx, cy), Vector2(cw, ch))
 
-				if deal_progress < 1.0 and int(card.get("id", -2)) == dealt_id:
+				if deal_progress < 1.0 and card.get("signed", false):
 					var delay := 0.28 * float(idx) / float(maxi(1, count - 1))
 					var flight := clampf((deal_progress - delay) / 0.68, 0.0, 1.0)
 					if flight < 1.0:
@@ -707,7 +721,7 @@ func _draw_seat_plates(center: Vector2, radius: float) -> void:
 
 		# 命中或防御状态小印章
 		if is_hit:
-			var stamp_txt := "已防御" if hit_defended else "命 中"
+			var stamp_txt := "预落点" if center_caption == "基础位移" else ("已防御" if hit_defended else "命 中")
 			var stamp_col := Ink.INK if hit_defended else Ink.CRIMSON
 			Ink.draw_rubber_stamp(self, Vector2(rect.end.x - 28.0, rect.position.y + 4.0),
 				stamp_txt, _ui_font, 11, stamp_col, 8.0, id + 50, Ink.PAPER_CARD)
@@ -725,7 +739,7 @@ func _draw_local_rim_badge(center: Vector2, radius: float, seat: Dictionary, is_
 	if seat.has("hp"):
 		parts.append("HP %d" % int(seat["hp"]))
 	if is_hit:
-		parts.append("已防御" if hit_defended else "命中!")
+		parts.append("预落点" if center_caption == "基础位移" else ("已防御" if hit_defended else "命中!"))
 	Ink.draw_centered_text(self, _ui_font, "  ·  ".join(parts), rect.get_center(), 13, fg)
 
 func _draw_card_face_mini(rect: Rect2, card: Dictionary, is_table: bool, alpha: float = 1.0) -> void:
@@ -735,7 +749,7 @@ func _draw_card_face_mini(rect: Rect2, card: Dictionary, is_table: bool, alpha: 
 	draw_rect(rect, fill, true)
 	draw_rect(rect, ink, false, 1.7 if is_table else 1.45)
 
-	var mark := str(card.get("value", ""))
+	var mark := "%+d" % int(card["value"]) if card.get("signed", false) else str(card.get("value", ""))
 	if played and card.has("caption"):
 		mark = str(card["caption"])
 	var points := str(card.get("points", ""))
@@ -785,11 +799,13 @@ func _draw_deal_flights(center: Vector2, radius: float) -> void:
 	var deck := _deck_transform(center, radius)
 	for flight in _opponent_deals:
 		_draw_dealing_card(deck, flight["target"], flight["extent"], flight["card"], float(flight["progress"]))
-	if not self_deal.is_empty() and float(self_deal.get("progress", 0.0)) > 0.25:
-		var progress := smoothstep(0.25, 1.0, float(self_deal["progress"]))
+	for flight in self_deals:
+		if float(flight["progress"]) <= 0.25:
+			continue
+		var progress := smoothstep(0.25, 1.0, float(flight["progress"]))
 		var to_local := get_global_transform().affine_inverse()
-		var target := to_local * Transform2D(float(self_deal["angle"]), Vector2(self_deal["target"]))
-		_draw_dealing_card(deck, target, Vector2(self_deal["extent"]), self_deal["card"], progress)
+		var target := to_local * Transform2D(float(flight["angle"]), Vector2(flight["target"]))
+		_draw_dealing_card(deck, target, Vector2(flight["extent"]), flight["card"], progress)
 
 func _draw_dealing_card(deck: Transform2D, target: Transform2D, extent: Vector2,
 		card: Dictionary, progress: float) -> void:

@@ -29,9 +29,9 @@ func _run() -> void:
 	var orders: Dictionary = Rules.make_state([1, 2], 1, settings.values())
 	_check(not Economy.purchase_many(orders, 1, {"defense": 2, "super": 1}), "unaffordable batch")
 	_check(not Economy.purchase_many(orders, 1, {"change": 1, "super": -1}), "invalid count rejects the entire batch")
-	_check(Economy.wallet(orders, 1) == {"balance": 600, "cards": {}}, "rejected batches leave the original wallet untouched")
+	_check(Economy.wallet(orders, 1) == {"balance": 600, "cards": {}, "purchases": {}}, "rejected batches leave the original wallet untouched")
 	_check(Economy.purchase_many(orders, 1, {"defense": 2, "change": 1}), "mixed batch at existing prices")
-	_check(Economy.wallet(orders, 1) == {"balance": 300, "cards": {"defense": 2, "change": 1}}, "one debit, multiple private cards")
+	_check(Economy.wallet(orders, 1) == {"balance": 300, "cards": {"defense": 2, "change": 1}, "purchases": {}}, "one debit, multiple private cards")
 	var shield: Dictionary = Rules.make_state([1, 2], 2, settings.values())
 	shield["initial_index"] = 0
 	_check(Economy.purchase(shield, 1, "defense"), "buy defense")
@@ -56,14 +56,14 @@ func _run() -> void:
 	var actions: Dictionary = {1: {"type": "change", "value": 2}, 2: {"type": "play", "card_id": 21, "sign": 1}}
 	_check(not Rules.valid_action(split, 1, {"type": "change", "value": 5}), "change bounded by live player count")
 	_check(not Rules.valid_action(split, 1, {"type": "change", "value": 2.5}), "change requires integer points")
-	_check(Rules.preview_delta(split, actions) == 3, "preview excludes super")
+	_check(Rules.preview_result(split, actions)["delta"] == 3, "preview excludes super")
 	var signed_actions: Dictionary = actions.duplicate(true)
 	signed_actions[1]["sign"] = -1
-	_check(Rules.preview_delta(split, signed_actions) == -1, "change can subtract points")
+	_check(Rules.preview_result(split, signed_actions)["delta"] == -1, "change can subtract points")
 	_check(not Rules.valid_action(split, 1, {"type": "change", "value": 2, "sign": 0}), "change requires a valid direction")
-	_check(not Rules.finish_round(split, actions, [4, 4])["ok"], "duplicate super rejected before consumption")
+	_check(not Rules.finish_round(split, actions, {4: 0})["ok"], "invalid super direction rejected before consumption")
 	_check(Economy.owns(split, 1, "change") and Economy.owns(split, 4, "super"), "failed validation changes nothing")
-	var result: Dictionary = Rules.finish_round(split, actions, [4])
+	var result: Dictionary = Rules.finish_round(split, actions, {4: 1})
 	_check(result["ok"] and result["stats_valid"], "special cards preserve normal hand statistics")
 	_check(result["delta"] == 4 and result["super_count"] == 1 and result["eliminated"] == 3, "super changes final target")
 	_check(result["super_users"] == [4] and result["public"]["hidden_card_counts"] == {1: 0, 2: 0, 4: 0},
@@ -73,14 +73,26 @@ func _run() -> void:
 	_check(not Economy.owns(split, 1, "change") and not Economy.owns(split, 4, "super"), "change and super consumed")
 
 	var dead_player: Dictionary = Rules.make_state([1, 2, 3])
-	dead_player["initial_index"] = 0
-	dead_player["hands"][1] = [{"id": 11, "value": 2}]
+	dead_player["initial_index"] = 1
+	dead_player["hands"][1] = [{"id": 11, "value": 1}]
 	dead_player["hands"][2] = [{"id": 21, "value": 1}]
-	dead_player["issued"] = {1: 1, 2: 1}
+	dead_player["issued"] = {1: 2}
 	result = Rules.finish_round(dead_player, {1: {"type": "play", "card_id": 11, "sign": 1},
 		2: {"type": "play", "card_id": 21, "sign": 1}})
-	_check(result["eliminated"] == 1 and dead_player["balances"] == {2: 160, 3: 50}, "eliminated card user shares balance including earned reward")
+	_check(result["eliminated"] == 1 and dead_player["balances"] == {2: 140, 3: 50}, "eliminated card user shares balance including earned reward")
 	_check(Economy.rotation_steps(-5, 4) == 1 and Economy.rotation_steps(0, 4) == 1, "signed and zero rotation reward tiers")
+
+	var defended_round := Rules.make_state([1, 2, 3], 1, settings.values())
+	defended_round["initial_index"] = 0
+	defended_round["balances"][2] = 52
+	defended_round["special_cards"][1] = {"defense": 1, "super": 1}
+	result = Rules.finish_round(defended_round, {1: {"type": "defense"}}, {1: 1})
+	_check(result["eliminated"] == 2 and defended_round["balances"][1] == 600, "defense excludes reward and inheritance even with super")
+	var reverse := Rules.make_state([1, 2, 3])
+	reverse["initial_index"] = 0
+	reverse["special_cards"][1] = {"super": 1}
+	result = Rules.finish_round(reverse, {}, {1: -1})
+	_check(result["delta"] == -1 and result["hit_peer"] == 3, "negative super moves one seat back")
 
 	var nonce: String = Commit.create_nonce()
 	var commitment: String = Commit.compute(1, 1, 2, {"type": "change", "value": 2}, nonce)

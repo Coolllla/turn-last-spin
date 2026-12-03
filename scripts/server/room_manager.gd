@@ -3,6 +3,9 @@ extends Node
 signal room_event(player_id: int, kind: String, payload: Dictionary)
 
 const Rules = preload("res://scripts/core/game_rules.gd")
+const EconomySettings = preload("res://scripts/core/economy_settings.gd")
+@export var economy_settings: EconomySettings = preload("res://ui/economy_settings.tres")
+
 const MatchSession = preload("res://scripts/server/match_session.gd")
 const CODE_LENGTH := 6
 const CODE_ALPHABET := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -45,7 +48,7 @@ func handle_command(player_id: int, kind: String, payload: Dictionary) -> void:
 				_publish_lobby(room)
 		"start":
 			_start_match(room, player_id)
-		"commit", "buy_card", "settlement_choice":
+		"commit", "buy_card", "super_choice":
 			if room.match_session == null:
 				_error(player_id, "当前没有进行中的对局。")
 				return
@@ -54,8 +57,8 @@ func handle_command(player_id: int, kind: String, payload: Dictionary) -> void:
 					room.match_session.submit_commit(player_id, payload)
 				"buy_card":
 					room.match_session.purchase(player_id, payload)
-				"settlement_choice":
-					room.match_session.submit_settlement(player_id, payload)
+				"super_choice":
+					room.match_session.submit_super(player_id, payload)
 		"return_lobby":
 			if player_id != room.owner_id or room.match_session == null or not room.match_session.is_finished():
 				_error(player_id, "只有房主可以在结束后返回大厅。")
@@ -121,7 +124,7 @@ func _start_match(room: Room, player_id: int) -> void:
 	session.player_update.connect(_send_to_player.bind(room))
 	var match_id := _next_match_id
 	_next_match_id += 1
-	session.start(match_id, room.members.keys(), room.initial_lives, room.game_mode)
+	session.start(match_id, room.members.keys(), room.initial_lives, room.game_mode, economy_settings.values())
 
 func player_disconnected(player_id: int) -> void:
 	var room: Room = _player_rooms.get(player_id)

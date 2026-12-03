@@ -57,7 +57,7 @@ var _last_phase: String = ""
 var _phase_duration: float = 15.0
 var _rendered_hand: Array = []
 var _selected_card: Button
-var _incoming_id: int = -1
+var _incoming_ids: Array[int] = []
 var _initial_spin: bool = false
 var _animation: Tween
 var _announcement_animation: Tween
@@ -98,7 +98,7 @@ func present() -> void:
 	if phase != _last_phase:
 		if phase == "choosing":
 			_phase_duration = maxf(1.0, game.phase_time_left())
-		elif phase == "settlement":
+		elif phase == "super_window":
 			_phase_duration = maxf(1.0, game.phase_time_left())
 
 	var new_deal := phase == "choosing" and _round_key != round_key
@@ -133,18 +133,16 @@ func present() -> void:
 		wheel.seats = []
 		wheel.queue_redraw()
 		_render_statistics()
-	elif phase == "settlement" and _round_key != round_key:
-		_round_key = round_key
-		_round_state = game.public
-		_update_wheel_seats({})
-		wheel.start_index = int(_round_state.get("initial_index", 0))
-		wheel.needle_angle = wheel.seat_angle(wheel.start_index)
-		wheel.target_index = -1
-		wheel.hit_defended = false
-		wheel.center_caption = "初始席位"
-		wheel.center_steps = "%02d" % (wheel.start_index + 1)
-		wheel.showing_actions = false
-		_render_statistics()
+	elif phase in ["round_preview", "super_window"] and (phase != _last_phase or _round_key != round_key):
+		if _round_key != round_key:
+			_round_key = round_key
+			_round_state = game.public
+			round_label.set_number(round_number)
+		if not game.round_preview.is_empty():
+			if phase == "round_preview":
+				_show_wheel(game.round_preview, true)
+			else:
+				_show_base_result()
 	elif phase in ["result", "ended"] and phase != _last_phase:
 		if _round_key != round_key:
 			_round_key = round_key
@@ -155,28 +153,33 @@ func present() -> void:
 				var a: Dictionary = a_var
 				action_peers.append(a["peer_id"])
 			_round_state["alive"] = action_peers
-		_show_wheel(game.last_result)
+		_show_wheel(game.last_result, false, _last_phase == "super_window")
 	elif game.public.get("hidden_card_counts", {}) != _wheel_hidden_counts or game.public.get("balances", {}) != _wheel_balances:
 		_update_wheel_seats(game.last_result if phase in ["result", "ended"] else {})
 
-	if phase in ["choosing", "settlement"]:
+	if phase == "choosing":
 		_render_pending_table()
 	elif phase == "aborted":
 		_stop_animation()
 		wheel.clear_placements()
 		wheel.table_cards = {}
 
+	var show_confirmations: bool = phase == "choosing" or (_presenting_result and wheel.play_progress < 1.0 and wheel.center_caption == "准备翻牌")
+	wheel.confirmed_ids = game.committed_ids if show_confirmations else []
 	_last_phase = phase
 	if not _presenting_result:
 		_render_hand()
 	if new_deal:
 		var hands_dict: Dictionary = game.public.get("hands", {})
 		var hand: Array = hands_dict.get(game.local_id(), [])
-		if not hand.is_empty():
-			var last_card: Dictionary = hand.back()
-			var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % int(last_card["id"]))
+		for card in hand:
+			var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % int(card["id"]))
 			if slot != null:
-				_deal_to_hand(slot)
+				_incoming_ids.append(slot.card_id)
+				slot.modulate.a = 0.0
+		if not _incoming_ids.is_empty():
+			var flight := _animation.parallel().tween_method(_position_incoming_cards, 0.0, 1.0, DEAL_SECONDS)
+			flight.finished.connect(_finish_hand_deal)
 	if not _presenting_result:
 		_sync_wallet(phase in ["result", "ended"] and round_number > 0)
 	_refresh_controls()
@@ -212,7 +215,7 @@ func _sync_wallet(is_round_result: bool) -> void:
 func _present_reward() -> void:
 	if not _payouts.is_empty() and not _presenting_result and not reward.visible:
 		var payout: Dictionary = _payouts.pop_front()
-		reward.play(int(payout["gain"]), payout["result"], coins)
+		reward.play(int(payout["gain"]), payout["result"], coins, game.local_id())
 
 func _on_reward_delivered(gain: int) -> void:
 	_pending_gain -= gain
@@ -266,7 +269,7 @@ func _hide_round_announcement() -> void:
 		_announcement_animation.kill()
 	round_announcement.hide()
 
-func _show_wheel(result: Dictionary) -> void:
+func _show_wheel(result: Dictionary, preview: bool = false, correction: bool = false) -> void:
 	_stop_animation()
 	_presenting_result = not result.is_empty()
 	_update_wheel_seats(result)
@@ -301,42 +304,71 @@ func _show_wheel(result: Dictionary) -> void:
 		_animation.tween_property(wheel, "deal_progress", 1.0, DEAL_SECONDS)
 	else:
 		var landing: int = int(result["target_index"])
-		wheel.needle_angle = target
-		wheel.play_progress = 0.0
-		_animation.tween_interval(presentation_timing.RESULT_CAMERA_LIFT_SECONDS)
-		_animation.tween_property(wheel, "play_progress", 1.0, presentation_timing.RESULT_REVEAL_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		var total: int = int(result["base_delta"]) if correction else 0
+		wheel.needle_angle = target + total * step
+		wheel.center_steps = "%+d" % total
+		if not correction:
+			wheel.play_progress = 0.0
+			_animation.tween_interval(presentation_timing.RESULT_CAMERA_LIFT_SECONDS)
+			_animation.tween_property(wheel, "play_progress", 1.0, presentation_timing.RESULT_REVEAL_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_animation.tween_callback(func() -> void: wheel.confirmed_ids = [])
+		for move in presentation_timing.result_moves(result, correction):
+			var amount: int = move["amount"]
+			total += amount
+			_animation.tween_callback(_show_counted_card.bind(move["peer_id"], move["slot"], amount))
+			_animation.tween_property(wheel, "needle_angle", target + total * step, presentation_timing.RESULT_CARD_MOVE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_animation.tween_callback(_show_running_total.bind(total))
+			_animation.tween_interval(presentation_timing.RESULT_CARD_HOLD_SECONDS)
 		_animation.tween_callback(func() -> void:
-			wheel.center_caption = "转动中"
-			wheel.queue_redraw()
-			_update_status())
-		_animation.tween_method(func(value: float) -> void:
-			wheel.needle_angle = target + value * step,
-			0.0, float(delta), presentation_timing.RESULT_ROTATION_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_animation.tween_callback(func() -> void:
+			wheel.counted_card = Vector2i(-1, -1)
 			wheel.center_caption = "停盘"
 			wheel.queue_redraw()
 			_update_status())
 		_animation.tween_interval(presentation_timing.wheel_stop_hold)
 		_animation.tween_callback(func() -> void:
 			wheel.target_index = landing
-			wheel.center_caption = "最终位移"
-			wheel.center_steps = ("−" if delta < 0 else "+") + str(absi(delta))
+			wheel.needle_angle = target + delta * step
+			wheel.center_caption = "基础位移" if preview else "最终位移"
+			wheel.center_steps = "%+d" % delta
 			wheel.queue_redraw()
 			_update_status())
 		_animation.tween_method(func(t: float) -> void:
 			wheel.number_scale = 1.0 + 0.24 * sin(PI * t)
 			wheel.queue_redraw(), 0.0, 1.0, presentation_timing.RESULT_NUMBER_PULSE_SECONDS)
 		_animation.tween_interval(presentation_timing.RESULT_CAMERA_RETURN_SECONDS)
-	_animation.finished.connect(_on_wheel_animation_finished.bind(result))
+	_animation.finished.connect(_on_wheel_animation_finished.bind(result, preview))
 
-func _on_wheel_animation_finished(result: Dictionary) -> void:
+func _show_counted_card(peer_id: int, slot: int, amount: int) -> void:
+	wheel.counted_card = Vector2i(peer_id, slot)
+	wheel.center_caption = "本张 %+d" % amount
+	_update_status()
+
+func _show_running_total(total: int) -> void:
+	wheel.center_steps = "%+d" % total
+	wheel.queue_redraw()
+
+func _show_base_result() -> void:
+	_stop_animation()
+	var result: Dictionary = game.round_preview
+	_update_wheel_seats(result)
+	wheel.start_index = int(result["initial_index"])
+	wheel.target_index = int(result["target_index"])
+	wheel.needle_angle = wheel.seat_angle(wheel.start_index) + int(result["delta"]) * TAU / wheel.seats.size()
+	wheel.center_caption = "基础位移"
+	wheel.hit_defended = false
+	wheel.center_steps = "%+d" % int(result["delta"])
+	wheel.showing_actions = true
+	_render_revealed_table(result)
+
+func _on_wheel_animation_finished(result: Dictionary, preview: bool) -> void:
 	_initial_spin = false
 	_presenting_result = false
 	if not result.is_empty():
 		_update_wheel_seats(result)
 		_render_statistics()
 		_render_hand()
-		_sync_wallet(true)
+		if not preview:
+			_sync_wallet(true)
 	_refresh_controls()
 
 func _on_shop_view_changed(amount: float) -> void:
@@ -371,11 +403,13 @@ func _update_wheel_seats(result: Dictionary) -> void:
 		var id: int = int(id_var)
 		var cards: Array = []
 		var raw_hand: Array = hands_map.get(id, [])
+		if not _presenting_result and game.phase in ["result", "ended"]:
+			raw_hand = []
 		for card_var in raw_hand:
 			var card: Dictionary = card_var
 			cards.append({
 				"id": int(card["id"]),
-				"value": int(card["value"]),
+				"value": int(card["value"]), "signed": true,
 				"face_up": true,
 				"played": int(card["id"]) == int(played_cards.get(id, -1))
 			})
@@ -383,12 +417,10 @@ func _update_wheel_seats(result: Dictionary) -> void:
 		var quantity: int = int(counts.get(id, maxi(0, int(round_counts.get(id, 0)) - spent)))
 		if quantity > 0:
 			cards.append({"face_up": false, "quantity": quantity})
-		var dealt_id: int = int((raw_hand.back() as Dictionary)["id"]) if not raw_hand.is_empty() else -1
 		var seat: Dictionary = {
 			"id": id,
 			"name": game.name_for(id),
-			"cards": cards,
-			"dealt_id": dealt_id
+			"cards": cards
 		}
 		if id != game.local_id() and visible_state.has("balances"):
 			seat["balance"] = int(balances_map.get(id, 0))
@@ -410,14 +442,6 @@ func _update_wheel_seats(result: Dictionary) -> void:
 func _render_pending_table() -> void:
 	var cards: Dictionary = {}
 	var own: int = game.local_id()
-	for id_var in game.committed_ids:
-		var id: int = int(id_var)
-		if id != own:
-			_set_table_card(cards, id, 0, {"face_up": false})
-	for id_var in game.settlement_ids:
-		var id: int = int(id_var)
-		if id != own:
-			_set_table_card(cards, id, 1, {"face_up": false})
 	var action: Dictionary = game.table_action()
 	if str(action.get("type", "")) == "play":
 		action = action.duplicate()
@@ -425,13 +449,11 @@ func _render_pending_table() -> void:
 		for card_var in hands_dict.get(own, []):
 			var card: Dictionary = card_var
 			if int(card["id"]) == int(action["card_id"]):
-				action["value"] = int(card["value"])
+				action["value"] = absi(int(card["value"]))
 				break
 	var face := _table_face(action)
 	if not face.is_empty():
 		_set_table_card(cards, own, 0, face)
-	if game.phase == "settlement" and game.sealed_super:
-		_set_table_card(cards, own, 1, _table_face({"type": "super"}))
 	wheel.table_cards = cards
 
 func _render_revealed_table(result: Dictionary) -> void:
@@ -446,7 +468,7 @@ func _render_revealed_table(result: Dictionary) -> void:
 			_set_table_card(cards, pid, 0, face)
 	for id_var in result.get("super_users", []):
 		var id: int = int(id_var)
-		var face := _table_face({"type": "super"})
+		var face := _table_face({"type": "super", "sign": result["super_choices"][id]})
 		face["flip"] = id != own
 		_set_table_card(cards, id, 1, face)
 	for id_key in wheel.table_cards:
@@ -476,37 +498,34 @@ func _table_face(action: Dictionary) -> Dictionary:
 			face["caption"] = "防御"
 		"super":
 			face["caption"] = "超级"
-			face["points"] = "%+d" % int(game.super_steps)
+			face["points"] = "%+d" % int(action["sign"])
 		_:
 			return {}
 	return face
 
-func _deal_to_hand(slot: HandCard) -> void:
-	_incoming_id = slot.card_id
-	slot.modulate.a = 0.0
-	var flight := _animation.parallel().tween_method(_position_incoming_card, 0.0, 1.0, DEAL_SECONDS)
-	flight.finished.connect(_finish_hand_deal)
-
-func _position_incoming_card(progress: float) -> void:
-	var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % _incoming_id)
-	if slot == null or progress <= 0.0:
-		return
-	hand_scroll.ensure_control_visible(slot)
-	wheel.self_deal = {
-		"target": slot.get_global_transform() * (slot.size * 0.5),
-		"angle": slot.get_global_transform().get_rotation(),
-		"extent": slot.size * slot.scale,
-		"card": {"face_up": true, "value": slot.value},
-		"progress": progress,
-	}
+func _position_incoming_cards(progress: float) -> void:
+	var flights: Array[Dictionary] = []
+	for index in _incoming_ids.size():
+		var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % _incoming_ids[index])
+		if slot == null:
+			continue
+		hand_scroll.ensure_control_visible(slot)
+		flights.append({
+			"target": slot.get_global_transform() * (slot.size * 0.5),
+			"angle": slot.get_global_transform().get_rotation(),
+			"extent": slot.size * slot.scale,
+			"card": {"face_up": true, "value": slot.value, "signed": true},
+			"progress": clampf((progress - index * 0.12) / 0.88, 0.0, 1.0),
+		})
+	wheel.self_deals = flights
 
 func _finish_hand_deal() -> void:
-	if _incoming_id >= 0:
-		var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % _incoming_id)
+	for id in _incoming_ids:
+		var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % id)
 		if slot != null:
 			slot.modulate.a = 1.0
-		_incoming_id = -1
-	wheel.self_deal = {}
+	_incoming_ids.clear()
+	wheel.self_deals = []
 
 func _stop_animation() -> void:
 	if _animation != null and _animation.is_valid():
@@ -514,6 +533,7 @@ func _stop_animation() -> void:
 	_finish_hand_deal()
 	_initial_spin = false
 	_presenting_result = false
+	wheel.counted_card = Vector2i(-1, -1)
 	wheel.play_progress = 1.0
 	wheel.number_scale = 1.0
 	wheel.deal_progress = 1.0
@@ -551,7 +571,7 @@ func _render_hand() -> void:
 			button.card_id = int(card["id"])
 			button.value = int(card["value"])
 			button.name = "HandCard_%d" % button.card_id
-			if _incoming_id == button.card_id:
+			if button.card_id in _incoming_ids:
 				button.modulate.a = 0.0
 		else:
 			button.quantity = int(card["quantity"])
@@ -563,7 +583,7 @@ func _refresh_controls() -> void:
 	_update_status()
 	mode_badge.text = "♦ GREED" if game.game_mode == Rules.Mode.GREED else "♦ CLASSIC"
 	var can_act: bool = game.can_act() and not _initial_spin
-	var can_use_super: bool = game.can_settle() and game.special_card_count("super") > 0
+	var can_use_super: bool = game.can_use_super() and not _presenting_result
 	for child in hand_fan.get_children():
 		if child is Button:
 			var btn: Button = child
@@ -591,7 +611,7 @@ func _refresh_controls() -> void:
 		for index in range(ranking.size()):
 			var id: int = int(ranking[index])
 			var entry := "第 %d 名  %s" % [index + 1, "你" if id == game.local_id() else game.name_for(id)]
-			if id != game.local_id() and balances.has(id):
+			if balances.has(id):
 				entry += "  %dr" % int(balances[id])
 			lines.append(entry)
 		ranking_label.text = "\n".join(lines)
@@ -611,18 +631,14 @@ func _refresh_controls() -> void:
 			var in_round: bool = alive_list.has(game.local_id())
 			primary_button.text = "不出牌  /  PASS" if in_round else "观战中"
 			if in_round and game._locked:
-				primary_button.text = "✓  已锁定"
+				primary_button.text = "等待其他玩家"
 			elif in_round and game._submitting:
 				primary_button.text = "提交中…"
 			primary_button.disabled = not can_act
-		"settlement":
-			primary_button.text = "跳过超级卡" if can_use_super else "确认结算"
-			primary_button.theme_type_variation = &"CrimsonButton" if game.can_settle() else &"InkButton"
-			if game.settlement_submitted:
-				primary_button.text = "等待结算…"
-			elif not (game.public.get("alive", []) as Array).has(game.local_id()):
-				primary_button.text = "观战中"
-			primary_button.disabled = not game.can_settle()
+		"round_preview":
+			primary_button.text = "公开基础位移"
+		"super_window":
+			primary_button.text = "可打出超级卡" if can_use_super else "等待停盘调整"
 		"result":
 			primary_button.text = "等待下一轮"
 		"ended", "aborted":
@@ -635,7 +651,7 @@ func _refresh_controls() -> void:
 			primary_button.disabled = not (is_local or game.am_host())
 
 func _update_status() -> void:
-	var timed_phase: bool = game.phase in ["choosing", "settlement"]
+	var timed_phase: bool = game.phase in ["choosing", "super_window"]
 	var show_clock: bool = timed_phase and not _initial_spin
 	var secs: int = game.seconds_left() if show_clock else -1
 	var ratio: float = clampf(game.phase_time_left() / maxf(1.0, _phase_duration), 0.0, 1.0) if show_clock else 0.0
@@ -645,9 +661,7 @@ func _update_status() -> void:
 	round_label.countdown_seconds = secs
 	round_label.countdown_ratio = ratio
 
-	var alive_count: int = (game.public.get("alive", []) as Array).size()
 	var caption := ""
-	var locked_str := ""
 	var urgent := false
 
 	if _presenting_result:
@@ -658,20 +672,16 @@ func _update_status() -> void:
 			"最终位移":
 				caption = "结算落地"
 			_:
-				caption = "公开出牌" if wheel.play_progress < 1.0 else "轮盘转动"
+				caption = "公开出牌" if wheel.play_progress < 1.0 else "逐张结算"
 	else:
 		match game.phase:
 			"round_intro":
 				caption = "新回合发牌"
 			"choosing":
 				caption = "定初始指向" if _initial_spin else "出牌决策"
-				if not _initial_spin and alive_count > 0:
-					locked_str = "已锁 %d / %d" % [int(game.commit_count), alive_count]
-			"settlement":
+			"super_window":
 				caption = "超级卡窗口"
 				urgent = true
-				if alive_count > 0:
-					locked_str = "已确认 %d / %d" % [(game.settlement_ids as Array).size(), alive_count]
 			"result":
 				caption = "单轮结算"
 			"ended":
@@ -684,7 +694,6 @@ func _update_status() -> void:
 				caption = "等待中"
 
 	round_label.phase_caption = caption
-	round_label.locked_text = locked_str
 	round_label.phase_urgent = urgent
 
 	var status_str: String = str(game.status).replace("金币", "筹码")
@@ -695,25 +704,30 @@ func _update_status() -> void:
 			"最终位移":
 				status_str = "本轮结算完成"
 			_:
-				status_str = "全员翻牌公开中…" if wheel.play_progress < 1.0 else "轮盘转动中…"
+				status_str = "全员翻牌公开中…" if wheel.play_progress < 1.0 else "正在逐张累计位移…"
 	elif timed_phase:
 		if _initial_spin:
 			status_str = "正在确定本轮初始指向…"
 		elif game.phase == "choosing":
-			status_str = "点击下方手牌选择加减，或点击右侧「不出牌」" if game.can_act() else status_str
-		elif game.phase == "settlement":
-			status_str = "如有超级卡可现在打出，否则确认结算" if game.can_settle() else "等待其他代表确认结算…"
+			status_str = "点击 +1、−1 或道具出牌，也可选择不出牌" if game.can_act() else status_str
+		elif game.phase == "super_window":
+			status_str = "点击超级卡选择 +1 或 −1" if game.can_use_super() else "倒计时结束后自动结算"
 	elif game.phase == "ended":
 		var winner: int = int(game.last_result.get("winner", 0))
 		status_str = "♦ %s获得最终胜利！" % ("你" if winner == game.local_id() else game.name_for(winner) + " ")
 
+	if game.game_mode == Rules.Mode.GREED and game.phase == "choosing" and not _initial_spin:
+		var pool: int = game.public.get("greed_pool", 0)
+		if pool > 0:
+			status_str += "   ·   公共奖池 %dr" % pool
+
 	if status_label.text != status_str:
 		status_label.text = status_str
 		status_label.add_theme_color_override("font_color",
-			Ink.CRIMSON if (_presenting_result or game.phase in ["settlement", "result", "ended", "aborted"]) else Ink.INK_SOFT)
+			Ink.CRIMSON if (_presenting_result or game.phase in ["super_window", "result", "ended", "aborted"]) else Ink.INK_SOFT)
 
 func _process(_delta: float) -> void:
-	if visible and game != null and game.phase in ["choosing", "settlement"]:
+	if visible and game != null and game.phase in ["choosing", "super_window"]:
 		_update_status()
 
 func _open_card_menu(button: Button) -> void:
@@ -727,11 +741,14 @@ func _open_card_menu(button: Button) -> void:
 			action_menu.set_change_range((game.public.get("alive", []) as Array).size())
 		"defense":
 			action_menu.set_special_card(HandCard.SPECIAL_NAMES["defense"],
-				"被命中时保住本轮筹码。" if game.game_mode == Rules.Mode.GREED else "被命中时保住最后 1 点生命。")
+				"命中时保住筹码，本轮无收益。" if game.game_mode == Rules.Mode.GREED else "保住最后 1 点生命，本轮无收益。")
 		"super":
-			action_menu.set_special_card(HandCard.SPECIAL_NAMES["super"], "最终位移额外增加 %d 格。" % int(game.super_steps))
+			action_menu.set_super_card()
 		_:
-			action_menu.set_card_value(int(button.get("value")))
+			_place_selected_on_table(0)
+			_close_card_menu()
+			game.submit_action({"type": "play", "card_id": button.get("card_id"), "sign": button.get("value")})
+			return
 
 	var top: Vector2 = button.get_global_transform() * Vector2(button.size.x * 0.5, 0.0)
 	action_overlay.show()
@@ -757,8 +774,17 @@ func _play_selected(direction: int, points: int) -> void:
 	var action: Dictionary
 	var kind: String = str(_selected_card.get("kind"))
 	match kind:
-		"play":
-			action = {"type": "play", "card_id": int(_selected_card.get("card_id")), "sign": direction}
+		"super":
+			if not game.can_use_super():
+				_close_card_menu()
+				return
+			_place_selected_on_table(1)
+			_close_card_menu()
+			var cards: Dictionary = wheel.table_cards.duplicate(true)
+			_set_table_card(cards, game.local_id(), 1, _table_face({"type": "super", "sign": direction}))
+			wheel.table_cards = cards
+			game.submit_super(direction)
+			return
 		"change":
 			action = {"type": "change", "value": points, "sign": direction}
 		_:
@@ -771,12 +797,10 @@ func _use_selected_special() -> void:
 	if not is_instance_valid(_selected_card) or _selected_card.disabled:
 		return
 	var kind: String = str(_selected_card.get("kind"))
-	_place_selected_on_table(1 if kind == "super" else 0)
-	_close_card_menu()
 	if kind == "defense":
+		_place_selected_on_table(0)
+		_close_card_menu()
 		game.submit_action({"type": kind})
-	elif kind == "super":
-		game.submit_settlement(true)
 
 func _place_selected_on_table(slot: int) -> void:
 	var origin: Vector2 = _selected_card.get_global_transform() * (_selected_card.size * 0.5)
@@ -788,8 +812,6 @@ func _on_primary() -> void:
 	_close_card_menu()
 	if game.phase == "choosing":
 		game.submit_action({"type": "pass"})
-	elif game.phase == "settlement":
-		game.submit_settlement(false)
 	elif game.phase in ["ended", "aborted"]:
 		restart_requested.emit()
 
@@ -826,14 +848,14 @@ func _render_statistics() -> void:
 	stats_totals.text = "已发 %d / 已出 %d / 剩余 %d" % [
 		int(stats.get("issued", 0)), int(stats.get("played", 0)), int(stats.get("held", 0))]
 	_clear_children(stats_grid)
-	var headers: Array[String] = ["牌", "已发", "已出", "离场弃" if game.game_mode == Rules.Mode.GREED else "淘汰弃", "剩余"]
+	var headers: Array[String] = ["牌", "已发", "已出", "回合弃", "剩余"]
 	for header in headers:
 		_add_stat_cell(header, 11, Ink.INK_SOFT)
 	var by_value: Dictionary = stats.get("by_value", {})
 	var values: Array = by_value.keys()
 	values.sort()
 	for value in values:
-		_add_stat_cell(str(value), 13, Ink.INK)
+		_add_stat_cell("%+d" % int(value), 13, Ink.INK)
 		var fields: Array[String] = ["issued", "played", "discarded", "held"]
 		for field in fields:
 			var row_dict: Dictionary = by_value[value]

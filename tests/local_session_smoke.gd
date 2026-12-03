@@ -24,10 +24,6 @@ func _run() -> void:
 		_fail("本地商店未购买变化卡")
 		return
 	game.submit_action({"type": "change", "value": 1, "sign": 1})
-	if not await _until(func(): return game.phase == "settlement", 3.0):
-		_fail("本地变化卡未进入结算")
-		return
-	game.submit_settlement(false)
 	if not await _until(func(): return game.phase in ["result", "ended"], 5.0):
 		_fail("本地贪婪模式未完成结算")
 		return
@@ -40,10 +36,6 @@ func _run() -> void:
 		_fail("经典模式重启后未发牌")
 		return
 	game.submit_action({"type": "pass"})
-	if not await _until(func(): return game.phase == "settlement", 3.0):
-		_fail("本地经典模式未进入结算")
-		return
-	game.submit_settlement(false)
 	if not await _until(func(): return game.phase == "ended", 5.0):
 		_fail("本地经典模式未结束")
 		return

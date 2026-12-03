@@ -282,7 +282,7 @@ func _on_return() -> void:
 
 func _refresh() -> void:
 	var disconnected: bool = game.role == "none" and game.phase == "offline"
-	var in_match: bool = game.phase in ["round_intro", "choosing", "settlement", "result", "ended", "aborted"]
+	var in_match: bool = game.phase in ["round_intro", "choosing", "round_preview", "super_window", "result", "ended", "aborted"]
 	var in_lobby: bool = game.phase == "lobby"
 	if not in_lobby:
 		_room_settings_open = false
@@ -589,7 +589,5 @@ func _process(_delta: float) -> void:
 		if game.am_host() and int(game.public.get("round", 0)) == 1:
 			var my_hand: Array = game.public.get("hands", {}).get(game.local_id(), [])
 			if not my_hand.is_empty():
-				action = {"type": "play", "card_id": int(my_hand[0]["id"]), "sign": 1}
+				action = {"type": "play", "card_id": int(my_hand[0]["id"]), "sign": int(my_hand[0]["value"])}
 		game.submit_action(action)
-	elif game.phase == "settlement" and game.can_settle():
-		game.submit_settlement(false)
