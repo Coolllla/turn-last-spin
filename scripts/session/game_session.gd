@@ -30,7 +30,13 @@ var economy_notice := ""
 var super_steps := 1
 var settlement_delta := 0
 var settlement_submitted := false
-var sealed_super := false
+var super_ids: Array = []
+var super_confirmed_ids: Array = []
+var super_submitted := false
+var super_choice := 0
+var super_base_index := 0
+var super_shift := 0
+var super_seconds := 8.0
 var sealed_action: Dictionary = {}
 var sealed_hash := ""
 var sealed_nonce := ""
@@ -120,7 +126,7 @@ func all_ready() -> bool:
 	return true
 
 func seconds_left() -> int:
-	if phase not in ["choosing", "settlement"]:
+	if phase not in ["choosing", "settlement", "super"]:
 		return 0
 	return ceili(phase_time_left())
 
@@ -128,7 +134,7 @@ func phase_time_left() -> float:
 	return maxf(0.0, float(_deadline_ms - Time.get_ticks_msec()) / 1000.0)
 
 func can_buy_cards() -> bool:
-	return phase in ["choosing", "settlement", "result"] and public.get("alive", []).has(local_id())
+	return phase in ["choosing", "settlement", "super", "result"] and public.get("alive", []).has(local_id())
 
 func table_action() -> Dictionary:
 	if phase in ["choosing", "settlement"] and (_submitting or _locked):
@@ -137,12 +143,27 @@ func table_action() -> Dictionary:
 
 func special_card_count(kind: String) -> int:
 	var owned: int = int(special_cards.get(kind, 0))
-	if table_action().get("type") == kind or (kind == "super" and phase == "settlement" and sealed_super):
+	if table_action().get("type") == kind:
 		return maxi(0, owned - 1)
 	return owned
 
 func can_settle() -> bool:
 	return phase == "settlement" and not settlement_submitted and public.get("alive", []).has(local_id())
+
+func can_choose_super() -> bool:
+	return phase == "super" and super_ids.has(local_id()) and not super_submitted
+
+func submit_super_choice(choice: int) -> void:
+	if not can_choose_super() or choice not in [-1, 0, 1]:
+		return
+	super_submitted = true
+	super_choice = choice
+	changed.emit()
+	var payload := {"match_id": match_id, "round": public.get("round", 0), "choice": choice}
+	if role == "local":
+		_local_match.submit_local_super_choice(1, choice)
+	else:
+		_net.send_command("super_choice", payload.merged({"code": room_code}))
 
 func buy_special_card(kind: String) -> void:
 	buy_special_cards({kind: 1})
@@ -173,15 +194,14 @@ func buy_special_cards(order: Dictionary) -> void:
 	else:
 		_net.send_command("buy_card", payload.merged({"code": room_code}))
 
-func submit_settlement(use_super: bool) -> void:
-	if not can_settle() or (use_super and special_card_count("super") < 1):
+func submit_settlement(_use_super: bool = false) -> void:
+	if not can_settle():
 		return
 	settlement_submitted = true
-	sealed_super = use_super
 	changed.emit()
-	var payload := {"match_id": match_id, "round": public["round"], "use_super": use_super}
+	var payload := {"match_id": match_id, "round": public["round"]}
 	if role == "local":
-		_local_match.submit_local_settlement(1, use_super)
+		_local_match.submit_local_settlement(1)
 	else:
 		_net.send_command("settlement_choice", payload.merged({"code": room_code}))
 
@@ -314,7 +334,6 @@ func _clear_match() -> void:
 	commit_count = 0
 	committed_ids.clear()
 	settlement_ids.clear()
-	sealed_super = false
 	_submitting = false
 	_locked = false
 	sealed_hash = ""
@@ -327,6 +346,12 @@ func _clear_match() -> void:
 	economy_notice = ""
 	settlement_delta = 0
 	settlement_submitted = false
+	super_ids.clear()
+	super_confirmed_ids.clear()
+	super_submitted = false
+	super_choice = 0
+	super_base_index = 0
+	super_shift = 0
 
 func _on_client_event(kind: String, payload: Dictionary) -> void:
 	if phase in ["connecting", "reconnecting"]:
@@ -368,6 +393,7 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			card_prices = payload.get("card_prices", {}).duplicate()
 			batch_purchases = payload.get("batch_purchases", false)
 			super_steps = int(payload.get("super_steps", 1))
+			super_seconds = float(payload.get("super_seconds", 8.0))
 			balance = 0
 			special_cards.clear()
 			economy_notice = ""
@@ -394,7 +420,9 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			phase = "round_intro"
 			committed_ids.clear()
 			settlement_ids.clear()
-			sealed_super = false
+			super_ids.clear()
+			super_confirmed_ids.clear()
+			super_submitted = false
 			public = payload.get("public", {}).duplicate(true)
 			var duration := float(payload.get("duration", PresentationTiming.DEFAULT_TURN_INTRO_SECONDS))
 			_deadline_ms = Time.get_ticks_msec() + roundi(duration * 1000.0)
@@ -408,7 +436,9 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			commit_count = 0
 			committed_ids.clear()
 			settlement_ids.clear()
-			sealed_super = false
+			super_ids.clear()
+			super_confirmed_ids.clear()
+			super_submitted = false
 			_submitting = false
 			_locked = false
 			sealed_hash = ""
@@ -431,18 +461,37 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			phase = "settlement"
 			settlement_delta = int(payload.get("delta", 0))
 			settlement_submitted = false
-			sealed_super = false
 			settlement_ids.clear()
 			_deadline_ms = Time.get_ticks_msec() + int(float(payload.get("duration", 5.0)) * 1000.0)
-			_set_status("结算阶段，可使用超级卡。")
+			_set_status("确认结算后指针停稳，再结算已打出的超级卡。")
 		"settlement_confirmed":
 			if phase == "settlement" and payload.get("match_id") == match_id and payload.get("round") == public.get("round"):
 				settlement_ids = payload.get("ids", []).duplicate()
 				changed.emit()
 		"settlement_rejected":
 			settlement_submitted = false
-			sealed_super = false
-			_set_status("超级卡确认失败，请重新选择。")
+			_set_status("结算确认失败，请重试。")
+		"super_started":
+			if payload.get("match_id") != match_id:
+				return
+			phase = "super"
+			super_ids = payload.get("ids", []).duplicate()
+			super_confirmed_ids.clear()
+			super_submitted = false
+			super_choice = 0
+			super_base_index = int(payload.get("base_target_index", 0))
+			super_seconds = float(payload.get("duration", super_seconds))
+			if payload.has("public"):
+				public = payload["public"].duplicate(true)
+			_deadline_ms = Time.get_ticks_msec() + int(super_seconds * 1000.0)
+			_set_status("指针已停稳，超级卡持有者同时选择位移。")
+		"super_confirmed":
+			if phase == "super" and payload.get("match_id") == match_id and payload.get("round") == public.get("round"):
+				super_confirmed_ids = payload.get("ids", []).duplicate()
+				changed.emit()
+		"super_rejected":
+			super_submitted = false
+			_set_status("超级卡选择失败，请重新选择。")
 		"match_snapshot":
 			_apply_snapshot(payload)
 		"action_rejected":
@@ -459,6 +508,14 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			last_result = payload.duplicate(true)
 			public = payload.get("public", {}).duplicate(true)
 			game_mode = public.get("mode", game_mode)
+			if payload.get("pending_super", false):
+				phase = "result"
+				_set_status("指针已停稳，等待超级卡结算。")
+				return
+			super_shift = int(payload.get("super_shift", 0))
+			super_ids.clear()
+			super_confirmed_ids.clear()
+			super_submitted = false
 			phase = "ended" if int(payload.get("winner", 0)) != 0 else "result"
 			_show_round_result()
 		"aborted":
@@ -500,14 +557,19 @@ func _apply_snapshot(payload: Dictionary) -> void:
 	_submitting = false
 	settlement_delta = int(payload.get("settlement_delta", 0))
 	settlement_submitted = bool(payload.get("settlement_submitted", false))
+	super_ids = payload.get("super_ids", []).duplicate()
+	super_confirmed_ids = payload.get("super_confirmed_ids", []).duplicate()
+	super_submitted = bool(payload.get("super_submitted", false))
+	super_choice = int(payload.get("super_choice", 0))
+	super_base_index = int(payload.get("super_base_index", 0))
+	super_seconds = float(payload.get("super_seconds", super_seconds))
 	if not same_round or not settlement_submitted:
-		sealed_super = false
-	_deadline_ms = Time.get_ticks_msec() + int(payload.get("remaining_ms", 0))
+		_deadline_ms = Time.get_ticks_msec() + int(payload.get("remaining_ms", 0))
 	if not same_round:
 		sealed_action.clear()
 		sealed_hash = ""
 		sealed_nonce = ""
-	if not last_result.is_empty() and phase in ["result", "ended"]:
+	if not last_result.is_empty() and phase in ["result", "ended"] and not last_result.get("pending_super", false):
 		_show_round_result()
 	else:
 		_set_status("对局状态已恢复。")

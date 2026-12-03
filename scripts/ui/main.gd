@@ -282,7 +282,7 @@ func _on_return() -> void:
 
 func _refresh() -> void:
 	var disconnected: bool = game.role == "none" and game.phase == "offline"
-	var in_match: bool = game.phase in ["round_intro", "choosing", "settlement", "result", "ended", "aborted"]
+	var in_match: bool = game.phase in ["round_intro", "choosing", "settlement", "super", "result", "ended", "aborted"]
 	var in_lobby: bool = game.phase == "lobby"
 	if not in_lobby:
 		_room_settings_open = false
@@ -593,3 +593,5 @@ func _process(_delta: float) -> void:
 		game.submit_action(action)
 	elif game.phase == "settlement" and game.can_settle():
 		game.submit_settlement(false)
+	elif game.phase == "super" and game.can_choose_super():
+		game.submit_super_choice(0)

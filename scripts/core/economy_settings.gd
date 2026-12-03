@@ -11,6 +11,7 @@ extends Resource
 @export_range(0, 100000, 1) var super_price: int = 500
 @export_range(1, 12, 1) var super_steps: int = 1
 @export_range(1.0, 30.0, 0.5, "suffix:s") var settlement_seconds: float = 5.0
+@export_range(3.0, 30.0, 0.5, "suffix:s") var super_seconds: float = 8.0
 
 func values() -> Dictionary:
 	return {
@@ -19,5 +20,6 @@ func values() -> Dictionary:
 		"inheritance_percent": clampi(inheritance_percent, 0, 100),
 		"prices": {"defense": clampi(defense_price, 0, 100000), "change": clampi(change_price, 0, 100000), "super": clampi(super_price, 0, 100000)},
 		"super_steps": clampi(super_steps, 1, 12),
-		"settlement_seconds": clampf(settlement_seconds, 1.0, 30.0)
+		"settlement_seconds": clampf(settlement_seconds, 1.0, 30.0),
+		"super_seconds": clampf(super_seconds, 3.0, 30.0)
 	}

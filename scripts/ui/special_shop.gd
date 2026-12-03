@@ -419,8 +419,7 @@ func _description_for(kind: String) -> String:
 	if kind == "defense" and game != null and game.game_mode == Rules.Mode.GREED:
 		return "出牌阶段使用，命中时保住全部筹码。"
 	if kind == "super":
-		var steps: int = int(game.super_steps) if game != null else 1
-		return "结算阶段使用，额外追加 +%d 格位移。" % steps
+		return "出牌阶段使用，指针停稳后选择 +1 / 不动 / −1。"
 	return str(HandCard.SPECIAL_HINTS.get(kind, ""))
 
 func _wrap_short(text: String, max_chars: int) -> Array[String]:

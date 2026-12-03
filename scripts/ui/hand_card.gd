@@ -8,7 +8,7 @@ const SPECIAL_NAMES := {"defense": "防御卡", "change": "变化卡", "super": 
 const SPECIAL_HINTS := {
 	"defense": "出牌阶段使用，保住最后 1 点生命",
 	"change": "出牌阶段使用，先选点数，再选加或减",
-	"super": "结算阶段使用，追加正向位移"
+	"super": "出牌阶段使用，指针停稳后选择 +1 / 不动 / −1"
 }
 
 @export var card_id: int = -1

@@ -63,11 +63,11 @@ static func valid_action(state: Dictionary, peer_id: int, action: Dictionary, pr
 	var kind: String = str(action.get("type", ""))
 	if kind == "pass":
 		return true
-	if kind in ["defense", "change"]:
+	if kind in ["defense", "change", "super"]:
 		var inventory: Dictionary = state.get("special_cards", {}).get(peer_id, private_cards)
 		if int(inventory.get(kind, 0)) < 1:
 			return false
-		if kind == "defense":
+		if kind != "change":
 			return true
 		var value: Variant = action.get("value")
 		var direction: Variant = action.get("sign", 1)
@@ -179,10 +179,11 @@ static func _consume_played_cards(state: Dictionary, detail: Array) -> void:
 					add_count(state["played"], int(item["value"]))
 					hand.remove_at(index)
 					break
-		elif kind in ["defense", "change"]:
+		elif kind in ["defense", "change", "super"]:
 			Economy.consume(state, id, kind)
 
-static func finish_round(state: Dictionary, actions: Dictionary, super_players: Array = []) -> Dictionary:
+## 行动阶段像防御/变化卡一样打出超级卡：基础位移只统计普通出牌，超级卡留到停盘后再选择。
+static func prepare_round(state: Dictionary, actions: Dictionary) -> Dictionary:
 	var alive: Array = state["alive"]
 	var count: int = alive.size()
 	if count < 2:
@@ -190,20 +191,48 @@ static func finish_round(state: Dictionary, actions: Dictionary, super_players: 
 	var detail: Array = _round_actions(state, actions)
 	if detail.is_empty():
 		return {"ok": false, "error": "行动或特殊牌无效"}
-
-	var card_players: Dictionary = {}
-	for item in detail:
-		if item["type"] != "pass":
-			card_players[item["peer_id"]] = true
 	var used_super: Dictionary = {}
-	for id in super_players:
-		if used_super.has(id) or not alive.has(id) or not Economy.owns(state, id, "super"):
-			return {"ok": false, "error": "超级卡无效"}
-		used_super[id] = true
-		card_players[id] = true
+	for item in detail:
+		if str(item["type"]) == "super":
+			used_super[int(item["peer_id"])] = true
 
-	var delta: int = _movement(detail) + used_super.size() * int(state["economy"]["super_steps"])
+	var base_delta: int = _movement(detail)
 	var initial_index: int = int(state["initial_index"])
+	var super_users: Array = used_super.keys()
+	_consume_played_cards(state, detail)
+	return {
+		"ok": true, "round": state["round"], "count": count,
+		"initial_index": initial_index,
+		"base_delta": base_delta,
+		"base_target_index": posmod(initial_index + base_delta, count),
+		"super_users": super_users, "super_count": super_users.size(),
+		"actions": detail, "public": public_state(state),
+		"stats_valid": stats_hold(state)
+	}
+
+## 指针停稳后由每张超级卡各选 +1/-1/0，所有位移在基础落点上一并生效。
+static func resolve_round(state: Dictionary, prepared: Dictionary, choices: Dictionary = {}) -> Dictionary:
+	if not prepared.get("ok", false):
+		return prepared
+	var alive: Array = state["alive"]
+	var count: int = alive.size()
+	if count < 2 or count != int(prepared.get("count", count)):
+		return {"ok": false, "error": "人数变化，无法结算"}
+	var initial_index: int = int(prepared["initial_index"])
+	var base_delta: int = int(prepared["base_delta"])
+	var base_target: int = int(prepared["base_target_index"])
+	var detail: Array = prepared["actions"]
+	var super_users: Array = prepared["super_users"]
+	var shift: int = 0
+	var super_choices: Dictionary = {}
+	for id in super_users:
+		var choice: int = int(choices.get(id, 0))
+		if choice not in [-1, 0, 1]:
+			return {"ok": false, "error": "超级卡选择无效"}
+		super_choices[id] = choice
+		shift += choice
+
+	var delta: int = base_delta + shift
 	var target_index: int = posmod(initial_index + delta, count)
 	var hit_peer: int = int(alive[target_index])
 	var greed: bool = state["mode"] == Mode.GREED
@@ -218,9 +247,10 @@ static func finish_round(state: Dictionary, actions: Dictionary, super_players: 
 		if remaining_lives == 0:
 			eliminated = hit_peer
 
-	_consume_played_cards(state, detail)
-	for id in used_super:
-		Economy.consume(state, id, "super")
+	var card_players: Dictionary = {}
+	for item in detail:
+		if item["type"] != "pass":
+			card_players[item["peer_id"]] = true
 	var reward_steps: int = Economy.rotation_steps(delta, count)
 	var reward: int = 0
 	var winner: int = 0
@@ -240,13 +270,23 @@ static func finish_round(state: Dictionary, actions: Dictionary, super_players: 
 	return {
 		"ok": true, "round": state["round"], "initial_index": initial_index,
 		"target_index": target_index, "delta": delta,
+		"base_delta": base_delta, "base_target_index": base_target,
+		"super_shift": shift, "super_count": super_users.size(), "super_users": super_users.duplicate(),
+		"super_choices": super_choices,
 		"hit_peer": hit_peer, "remaining_lives": remaining_lives, "defended": defended,
-		"eliminated": eliminated, "super_count": used_super.size(), "super_users": used_super.keys(),
+		"eliminated": eliminated,
 		"reward_steps": reward_steps, "play_reward": reward,
 		"winner": winner,
 		"actions": detail, "public": public_state(state),
 		"stats_valid": stats_hold(state)
 	}
+
+## 兼容单步调用的旧入口：默认超级卡选择“不动”。
+static func finish_round(state: Dictionary, actions: Dictionary, super_choices: Dictionary = {}) -> Dictionary:
+	var prepared: Dictionary = prepare_round(state, actions)
+	if not prepared.get("ok", false):
+		return prepared
+	return resolve_round(state, prepared, super_choices)
 
 static func _remove_seat(state: Dictionary, id: int) -> void:
 	for card in state["hands"][id]:

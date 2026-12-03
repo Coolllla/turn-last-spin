@@ -47,7 +47,10 @@ func _initialize() -> void:
 	game.balances[2] = 999
 	game.special_cards[3] = {"super": 1}
 	game.special_cards[2] = {"super": 1}
-	result = Rules.finish_round(game, {}, [2, 3])
+	var super_actions := {2: {"type": "super"}, 3: {"type": "super"}}
+	var prepared: Dictionary = Rules.prepare_round(game, super_actions)
+	check(prepared.base_delta == 0, "super cards are skipped in the base displacement")
+	result = Rules.resolve_round(game, prepared, {2: 1, 3: 1})
 	check(result.hit_peer == 1 and result.delta == 2, "super cards affect target and qualify for coins")
 	check(game.ranking == [4, 3, 2, 1] and result.public.ranking == game.ranking, "simultaneous finishers ordered by seat, last seat ranked")
 	check(game.alive.is_empty() and result.winner == 4 and result.stats_valid, "complete ranking preserves original winner and card counts")

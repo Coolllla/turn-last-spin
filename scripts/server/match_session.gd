@@ -18,6 +18,11 @@ var _state: Dictionary = {}
 var _commits: Dictionary = {}
 var _actions: Dictionary = {}
 var _settlement_choices: Dictionary = {}
+var _prepared: Dictionary = {}
+var _super_players: Array = []
+var _super_choices: Dictionary = {}
+var _awaiting_super := false
+var _round_balances_before: Dictionary = {}
 var _offline: Dictionary = {}
 var _last_result: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -38,7 +43,8 @@ func start(match_id: int, player_ids: Array, initial_lives: int, mode: Rules.Mod
 	_last_result.clear()
 	room_update.emit("match_started", {
 		"match_id": _match_id, "mode": mode, "card_prices": _state["economy"]["prices"].duplicate(),
-		"super_steps": _state["economy"]["super_steps"], "batch_purchases": true
+		"super_steps": _state["economy"]["super_steps"], "batch_purchases": true,
+		"super_seconds": float(_state["economy"].get("super_seconds", 8.0))
 	})
 	_sync_wallets()
 	if _state["phase"] == "ended":
@@ -76,7 +82,7 @@ func submit_commit(player_id: int, payload: Dictionary) -> void:
 	_finish_if_ready()
 
 func purchase(player_id: int, payload: Dictionary) -> void:
-	if payload.get("match_id") != _match_id or _state.get("phase") not in ["choosing", "settlement", "result"]:
+	if payload.get("match_id") != _match_id or _state.get("phase") not in ["choosing", "settlement", "super", "result"]:
 		return
 	if _offline.has(player_id):
 		return
@@ -95,11 +101,8 @@ func purchase(player_id: int, payload: Dictionary) -> void:
 func submit_settlement(player_id: int, payload: Dictionary) -> void:
 	if _state.get("phase") != "settlement" or not _allowed(player_id, payload) or _settlement_choices.has(player_id):
 		return
-	var use_super: Variant = payload.get("use_super")
-	if not use_super is bool or (use_super and not Economy.owns(_state, player_id, "super")):
-		_player(player_id, "settlement_rejected", {})
-		return
-	_settlement_choices[player_id] = use_super
+	# 超级卡已在行动阶段作为行动打出，这里只确认基础结算。
+	_settlement_choices[player_id] = true
 	room_update.emit("settlement_confirmed", {"match_id": _match_id, "round": _state["round"],
 		"ids": _settlement_choices.keys()})
 	_finish_settlement_if_ready()
@@ -111,10 +114,29 @@ func submit_local_action(player_id: int, action: Dictionary) -> void:
 	_timer.stop()
 	_begin_settlement()
 
-func submit_local_settlement(player_id: int, use_super: bool) -> void:
+func submit_local_settlement(player_id: int, _use_super: bool = false) -> void:
 	if _local_player_id != player_id:
 		return
-	submit_settlement(player_id, {"match_id": _match_id, "round": _state["round"], "use_super": use_super})
+	submit_settlement(player_id, {"match_id": _match_id, "round": _state["round"]})
+
+func submit_super_choice(player_id: int, payload: Dictionary) -> void:
+	if _state.get("phase") != "super" or not _allowed(player_id, payload) or not _super_players.has(player_id):
+		return
+	if _super_choices.has(player_id):
+		return
+	var choice: Variant = payload.get("choice")
+	if not choice is int or int(choice) not in [-1, 0, 1]:
+		_player(player_id, "super_rejected", {})
+		return
+	_super_choices[player_id] = int(choice)
+	room_update.emit("super_confirmed", {"match_id": _match_id, "round": _state["round"],
+		"ids": _super_choices.keys()})
+	_finish_super_if_ready()
+
+func submit_local_super_choice(player_id: int, choice: int) -> void:
+	if _local_player_id != player_id:
+		return
+	submit_super_choice(player_id, {"match_id": _match_id, "round": _state["round"], "choice": choice})
 
 func player_disconnected(player_id: int) -> void:
 	_offline[player_id] = true
@@ -122,6 +144,8 @@ func player_disconnected(player_id: int) -> void:
 		_finish_if_ready()
 	elif _state.get("phase") == "settlement":
 		_finish_settlement_if_ready()
+	elif _state.get("phase") == "super":
+		_finish_super_if_ready()
 
 func player_reconnected(player_id: int) -> void:
 	_offline.erase(player_id)
@@ -135,6 +159,12 @@ func snapshot_for(player_id: int) -> Dictionary:
 		"committed_ids": _commits.keys(), "settlement_ids": _settlement_choices.keys(),
 		"settlement_submitted": _settlement_choices.has(player_id),
 		"settlement_delta": Rules.preview_delta(_state, _actions) if _state["phase"] == "settlement" else 0,
+		"super_ids": _super_players.duplicate(),
+		"super_confirmed_ids": _super_choices.keys(),
+		"super_submitted": _super_choices.has(player_id),
+		"super_choice": int(_super_choices.get(player_id, 0)),
+		"super_base_index": int(_prepared.get("base_target_index", 0)),
+		"super_seconds": float(_state["economy"].get("super_seconds", 8.0)),
 		"last_result": _last_result.duplicate(true)}
 
 func _allowed(player_id: int, payload: Dictionary) -> bool:
@@ -174,6 +204,11 @@ func _begin_round() -> void:
 	_commits.clear()
 	_actions.clear()
 	_settlement_choices.clear()
+	_prepared.clear()
+	_super_players.clear()
+	_super_choices.clear()
+	_awaiting_super = false
+	_round_balances_before.clear()
 	_last_result.clear()
 	var duration: float = CHOOSE_SECONDS + _presentation_timing.wheel_stop_hold + PresentationTiming.INITIAL_CAMERA_RETURN_SECONDS
 	_timer.start(duration)
@@ -236,14 +271,85 @@ func _finish_settlement() -> void:
 	if _state.get("phase") != "settlement":
 		return
 	_timer.stop()
-	var super_players: Array = []
-	for id in _settlement_choices:
-		if _settlement_choices[id]:
-			super_players.append(id)
-	var before: Dictionary = _state["balances"].duplicate()
-	var outcome: Dictionary = Rules.finish_round(_state, _actions, super_players)
+	_round_balances_before = _state["balances"].duplicate()
+	var prepared: Dictionary = Rules.prepare_round(_state, _actions)
 	_settlement_choices.clear()
 	_actions.clear()
+	if not prepared.get("ok", false) or not prepared.get("stats_valid", false):
+		_abort("规则结算失败，对局已中止。")
+		return
+	_prepared = prepared
+	_super_players = prepared["super_users"].duplicate()
+	_super_choices.clear()
+	if _super_players.is_empty():
+		_complete_round(Rules.resolve_round(_state, _prepared, {}))
+		return
+	# 指针先按普通出牌停稳，再单独进入超级卡结算阶段。
+	_awaiting_super = true
+	_state["phase"] = "result"
+	var pending: Dictionary = _prepared.duplicate(true)
+	pending["match_id"] = _match_id
+	pending["pending_super"] = true
+	pending["public"] = Rules.public_state(_state)
+	pending["delta"] = _prepared["base_delta"]
+	pending["target_index"] = _prepared["base_target_index"]
+	_last_result = pending.duplicate(true)
+	room_update.emit("round_result", pending)
+	_sync_wallets()
+	var delay: float = (_presentation_timing.wheel_stop_hold + PresentationTiming.RESULT_WHEEL_SECONDS
+		+ RESULT_SYNC_MARGIN)
+	_timer.start(delay)
+	_deadline_ms = Time.get_ticks_msec() + int(delay * 1000)
+
+func _begin_super() -> void:
+	if _state.get("phase") != "result" or not _awaiting_super:
+		return
+	_timer.stop()
+	_state["phase"] = "super"
+	_super_choices.clear()
+	if _local_player_id != 0:
+		for id in _super_players:
+			if id != _local_player_id:
+				_super_choices[id] = 0
+	var duration: float = float(_state["economy"].get("super_seconds", 8.0))
+	_deadline_ms = Time.get_ticks_msec() + int(duration * 1000)
+	_timer.start(duration)
+	room_update.emit("super_started", {"match_id": _match_id, "round": _state["round"],
+		"ids": _super_players.duplicate(), "duration": duration,
+		"base_target_index": int(_prepared["base_target_index"]),
+		"base_delta": int(_prepared["base_delta"]),
+		"public": Rules.public_state(_state)})
+	if not _super_choices.is_empty():
+		room_update.emit("super_confirmed", {"match_id": _match_id, "round": _state["round"],
+			"ids": _super_choices.keys()})
+	_finish_super_if_ready()
+
+func _finish_super_if_ready() -> void:
+	if _state.get("phase") != "super":
+		return
+	for id in _super_players:
+		if _local_player_id != 0 and id != _local_player_id:
+			continue
+		if not _offline.has(id) and not _super_choices.has(id):
+			return
+	_finish_super()
+
+func _finish_super() -> void:
+	if _state.get("phase") != "super":
+		return
+	_timer.stop()
+	var choices: Dictionary = {}
+	for id in _super_players:
+		choices[id] = int(_super_choices.get(id, 0))
+	var outcome: Dictionary = Rules.resolve_round(_state, _prepared, choices)
+	outcome["super_settled"] = true
+	_super_choices.clear()
+	_super_players.clear()
+	_prepared.clear()
+	_awaiting_super = false
+	_complete_round(outcome)
+
+func _complete_round(outcome: Dictionary) -> void:
 	if not outcome.get("ok", false) or not outcome.get("stats_valid", false):
 		_abort("规则结算失败，对局已中止。")
 		return
@@ -256,7 +362,7 @@ func _finish_settlement() -> void:
 	if _state["phase"] == "result":
 		var paid := false
 		for id in _state["balances"]:
-			if int(_state["balances"][id]) > int(before.get(id, 0)):
+			if int(_state["balances"][id]) > int(_round_balances_before.get(id, 0)):
 				paid = true
 				break
 		var delay: float = NEXT_ROUND_DELAY + _presentation_timing.wheel_stop_hold
@@ -285,4 +391,9 @@ func _on_timer() -> void:
 		"settlement":
 			_finish_settlement()
 		"result":
-			_begin_intro()
+			if _awaiting_super:
+				_begin_super()
+			else:
+				_begin_intro()
+		"super":
+			_finish_super()

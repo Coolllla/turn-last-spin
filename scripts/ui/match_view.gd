@@ -38,6 +38,7 @@ const DEAL_SECONDS := 0.68
 @onready var stats_grid: GridContainer = $Table/StatisticsPanel/Content/Scroll/Grid
 @onready var action_overlay: Control = $ActionOverlay
 @onready var action_menu = $ActionOverlay/CardActionMenu
+@onready var super_choice = $SuperChoice
 
 @export var presentation_timing = preload("res://ui/round_presentation_timing.tres")
 
@@ -80,6 +81,7 @@ func _ready() -> void:
 	action_menu.special_confirmed.connect(_use_selected_special)
 	action_menu.cancelled.connect(_close_card_menu)
 	action_overlay.gui_input.connect(_on_overlay_input)
+	super_choice.choice_selected.connect(_on_super_choice_selected)
 	resized.connect(_close_card_menu)
 	primary_button.disabled = true
 	_clear_children(hand_fan)
@@ -96,9 +98,7 @@ func present() -> void:
 		_hide_round_announcement()
 
 	if phase != _last_phase:
-		if phase == "choosing":
-			_phase_duration = maxf(1.0, game.phase_time_left())
-		elif phase == "settlement":
+		if phase in ["choosing", "settlement", "super"]:
 			_phase_duration = maxf(1.0, game.phase_time_left())
 
 	var new_deal := phase == "choosing" and _round_key != round_key
@@ -145,17 +145,23 @@ func present() -> void:
 		wheel.center_steps = "%02d" % (wheel.start_index + 1)
 		wheel.showing_actions = false
 		_render_statistics()
+	elif phase == "super":
+		if not _presenting_result:
+			_present_super_choice()
 	elif phase in ["result", "ended"] and phase != _last_phase:
-		if _round_key != round_key:
-			_round_key = round_key
-			_round_state = game.public.duplicate(true)
-			_round_state["initial_index"] = game.last_result.get("initial_index", 0)
-			var action_peers: Array = []
-			for a_var in game.last_result.get("actions", []):
-				var a: Dictionary = a_var
-				action_peers.append(a["peer_id"])
-			_round_state["alive"] = action_peers
-		_show_wheel(game.last_result)
+		if bool(game.last_result.get("super_settled", false)):
+			_show_super_adjust(game.last_result)
+		else:
+			if _round_key != round_key:
+				_round_key = round_key
+				_round_state = game.public.duplicate(true)
+				_round_state["initial_index"] = game.last_result.get("initial_index", 0)
+				var action_peers: Array = []
+				for a_var in game.last_result.get("actions", []):
+					var a: Dictionary = a_var
+					action_peers.append(a["peer_id"])
+				_round_state["alive"] = action_peers
+			_show_wheel(game.last_result)
 	elif game.public.get("hidden_card_counts", {}) != _wheel_hidden_counts or game.public.get("balances", {}) != _wheel_balances:
 		_update_wheel_seats(game.last_result if phase in ["result", "ended"] else {})
 
@@ -167,6 +173,8 @@ func present() -> void:
 		wheel.table_cards = {}
 
 	_last_phase = phase
+	if phase != "super":
+		super_choice.hide_choice()
 	if not _presenting_result:
 		_render_hand()
 	if new_deal:
@@ -274,6 +282,7 @@ func _show_wheel(result: Dictionary) -> void:
 	wheel.target_index = -1
 	wheel.hit_defended = bool(result.get("defended", false))
 	var delta: int = int(result.get("delta", 0))
+	var pending_super: bool = bool(result.get("pending_super", false))
 	wheel.center_caption = "初始席位" if result.is_empty() else "准备翻牌"
 	wheel.center_steps = "—"
 
@@ -318,9 +327,14 @@ func _show_wheel(result: Dictionary) -> void:
 			_update_status())
 		_animation.tween_interval(presentation_timing.wheel_stop_hold)
 		_animation.tween_callback(func() -> void:
-			wheel.target_index = landing
-			wheel.center_caption = "最终位移"
-			wheel.center_steps = ("−" if delta < 0 else "+") + str(absi(delta))
+			if pending_super:
+				wheel.target_index = -1
+				wheel.center_caption = "待超级卡"
+				wheel.center_steps = "…"
+			else:
+				wheel.target_index = landing
+				wheel.center_caption = "最终位移"
+				wheel.center_steps = ("−" if delta < 0 else "+") + str(absi(delta))
 			wheel.queue_redraw()
 			_update_status())
 		_animation.tween_method(func(t: float) -> void:
@@ -337,7 +351,72 @@ func _on_wheel_animation_finished(result: Dictionary) -> void:
 		_render_statistics()
 		_render_hand()
 		_sync_wallet(true)
+	if game.phase == "super":
+		_present_super_choice()
 	_refresh_controls()
+
+func _show_super_adjust(result: Dictionary) -> void:
+	_stop_animation()
+	_presenting_result = true
+	if _round_state.is_empty():
+		_round_state = game.public.duplicate(true)
+		_round_state["initial_index"] = int(result.get("initial_index", 0))
+		var action_peers: Array = []
+		for action_var in result.get("actions", []):
+			var action: Dictionary = action_var
+			action_peers.append(int(action["peer_id"]))
+		_round_state["alive"] = action_peers
+	_update_wheel_seats(result)
+	wheel.start_index = int(_round_state.get("initial_index", 0))
+	wheel.target_index = -1
+	wheel.hit_defended = bool(result.get("defended", false))
+	wheel.showing_actions = true
+	var shift: int = int(result.get("super_shift", 0))
+	var step: float = TAU / float(maxi(1, wheel.seats.size()))
+	var base_target: int = int(result.get("base_target_index", 0))
+	var desired: float = wheel.seat_angle(base_target)
+	# 保留停盘时已转过的圈数，避免超级位移时整轮倒转。
+	wheel.needle_angle = desired + TAU * roundf((wheel.needle_angle - desired) / TAU)
+	wheel.center_caption = "超级位移"
+	wheel.center_steps = "%+d" % shift
+	wheel.queue_redraw()
+	_animation = create_tween()
+	if shift != 0:
+		_animation.tween_property(wheel, "needle_angle", wheel.needle_angle + float(shift) * step, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_animation.tween_callback(func() -> void:
+		var final_delta: int = int(result.get("delta", 0))
+		wheel.target_index = int(result.get("target_index", 0))
+		wheel.center_caption = "最终位移"
+		wheel.center_steps = ("−" if final_delta < 0 else "+") + str(absi(final_delta))
+		wheel.queue_redraw()
+		_update_status())
+	_animation.tween_interval(presentation_timing.RESULT_CAMERA_RETURN_SECONDS)
+	_animation.finished.connect(_on_wheel_animation_finished.bind(result))
+
+func _present_super_choice() -> void:
+	if game.phase != "super":
+		return
+	var alive: Array = _round_state.get("alive", [])
+	if alive.is_empty():
+		alive = game.public.get("alive", [])
+	var base_index: int = int(game.super_base_index)
+	var base_name := ""
+	if base_index >= 0 and base_index < alive.size():
+		var base_id: int = int(alive[base_index])
+		base_name = "你" if base_id == game.local_id() else game.name_for(base_id)
+	var entries: Array = []
+	for id_var in game.super_ids:
+		var id: int = int(id_var)
+		entries.append({"id": id, "name": "你" if id == game.local_id() else game.name_for(id),
+			"confirmed": game.super_confirmed_ids.has(id)})
+	super_choice.present_choice(base_index, base_name, entries, game.can_choose_super(),
+		game.super_submitted, game.super_choice)
+
+func _on_super_choice_selected(choice: int) -> void:
+	if game.phase != "super" or not game.can_choose_super():
+		return
+	game.submit_super_choice(choice)
+	_present_super_choice()
 
 func _on_shop_view_changed(amount: float) -> void:
 	if amount > 0.0:
@@ -354,11 +433,8 @@ func _update_wheel_seats(result: Dictionary) -> void:
 		match str(action["type"]):
 			"play":
 				played_cards[id] = int(action["card_id"])
-			"defense", "change":
+			"defense", "change", "super":
 				spent_specials[id] = 1
-	for id_var in result.get("super_users", []):
-		var id: int = int(id_var)
-		spent_specials[id] = int(spent_specials.get(id, 0)) + 1
 
 	var visible_state: Dictionary = _round_state if _presenting_result else game.public
 	var counts: Dictionary = visible_state.get("hidden_card_counts", {})
@@ -430,8 +506,6 @@ func _render_pending_table() -> void:
 	var face := _table_face(action)
 	if not face.is_empty():
 		_set_table_card(cards, own, 0, face)
-	if game.phase == "settlement" and game.sealed_super:
-		_set_table_card(cards, own, 1, _table_face({"type": "super"}))
 	wheel.table_cards = cards
 
 func _render_revealed_table(result: Dictionary) -> void:
@@ -444,11 +518,6 @@ func _render_revealed_table(result: Dictionary) -> void:
 			var pid: int = int(action["peer_id"])
 			face["flip"] = pid != own
 			_set_table_card(cards, pid, 0, face)
-	for id_var in result.get("super_users", []):
-		var id: int = int(id_var)
-		var face := _table_face({"type": "super"})
-		face["flip"] = id != own
-		_set_table_card(cards, id, 1, face)
 	for id_key in wheel.table_cards:
 		var slot_map: Dictionary = wheel.table_cards[id_key]
 		for slot_key in slot_map:
@@ -476,7 +545,6 @@ func _table_face(action: Dictionary) -> Dictionary:
 			face["caption"] = "防御"
 		"super":
 			face["caption"] = "超级"
-			face["points"] = "%+d" % int(game.super_steps)
 		_:
 			return {}
 	return face
@@ -563,11 +631,10 @@ func _refresh_controls() -> void:
 	_update_status()
 	mode_badge.text = "♦ GREED" if game.game_mode == Rules.Mode.GREED else "♦ CLASSIC"
 	var can_act: bool = game.can_act() and not _initial_spin
-	var can_use_super: bool = game.can_settle() and game.special_card_count("super") > 0
 	for child in hand_fan.get_children():
 		if child is Button:
 			var btn: Button = child
-			btn.disabled = not (can_use_super if btn.get("kind") == "super" else can_act)
+			btn.disabled = not can_act
 	if is_instance_valid(_selected_card) and _selected_card.disabled:
 		_close_card_menu()
 
@@ -616,13 +683,15 @@ func _refresh_controls() -> void:
 				primary_button.text = "提交中…"
 			primary_button.disabled = not can_act
 		"settlement":
-			primary_button.text = "跳过超级卡" if can_use_super else "确认结算"
+			primary_button.text = "确认结算"
 			primary_button.theme_type_variation = &"CrimsonButton" if game.can_settle() else &"InkButton"
 			if game.settlement_submitted:
 				primary_button.text = "等待结算…"
 			elif not (game.public.get("alive", []) as Array).has(game.local_id()):
 				primary_button.text = "观战中"
 			primary_button.disabled = not game.can_settle()
+		"super":
+			primary_button.text = "超级卡结算"
 		"result":
 			primary_button.text = "等待下一轮"
 		"ended", "aborted":
@@ -635,7 +704,7 @@ func _refresh_controls() -> void:
 			primary_button.disabled = not (is_local or game.am_host())
 
 func _update_status() -> void:
-	var timed_phase: bool = game.phase in ["choosing", "settlement"]
+	var timed_phase: bool = game.phase in ["choosing", "settlement", "super"]
 	var show_clock: bool = timed_phase and not _initial_spin
 	var secs: int = game.seconds_left() if show_clock else -1
 	var ratio: float = clampf(game.phase_time_left() / maxf(1.0, _phase_duration), 0.0, 1.0) if show_clock else 0.0
@@ -657,6 +726,10 @@ func _update_status() -> void:
 				caption = "停盘待定"
 			"最终位移":
 				caption = "结算落地"
+			"超级位移":
+				caption = "超级卡结算"
+			"待超级卡":
+				caption = "超级卡结算"
 			_:
 				caption = "公开出牌" if wheel.play_progress < 1.0 else "轮盘转动"
 	else:
@@ -668,10 +741,16 @@ func _update_status() -> void:
 				if not _initial_spin and alive_count > 0:
 					locked_str = "已锁 %d / %d" % [int(game.commit_count), alive_count]
 			"settlement":
-				caption = "超级卡窗口"
+				caption = "确认结算"
 				urgent = true
 				if alive_count > 0:
 					locked_str = "已确认 %d / %d" % [(game.settlement_ids as Array).size(), alive_count]
+			"super":
+				caption = "超级卡结算"
+				urgent = true
+				var super_total: int = (game.super_ids as Array).size()
+				if super_total > 0:
+					locked_str = "已选择 %d / %d" % [(game.super_confirmed_ids as Array).size(), super_total]
 			"result":
 				caption = "单轮结算"
 			"ended":
@@ -694,6 +773,10 @@ func _update_status() -> void:
 				status_str = "指针已停稳，正在核对结果…"
 			"最终位移":
 				status_str = "本轮结算完成"
+			"超级位移":
+				status_str = "超级卡位移生效中…"
+			"待超级卡":
+				status_str = "指针已停稳，等待超级卡结算…"
 			_:
 				status_str = "全员翻牌公开中…" if wheel.play_progress < 1.0 else "轮盘转动中…"
 	elif timed_phase:
@@ -702,7 +785,9 @@ func _update_status() -> void:
 		elif game.phase == "choosing":
 			status_str = "点击下方手牌选择加减，或点击右侧「不出牌」" if game.can_act() else status_str
 		elif game.phase == "settlement":
-			status_str = "如有超级卡可现在打出，否则确认结算" if game.can_settle() else "等待其他代表确认结算…"
+			status_str = "确认结算后指针停稳，再结算已打出的超级卡" if game.can_settle() else "等待其他代表确认结算…"
+		elif game.phase == "super":
+			status_str = "超级卡：同时选择 +1 / 不动 / −1" if game.can_choose_super() else "等待所有超级卡持有者同时选择…"
 	elif game.phase == "ended":
 		var winner: int = int(game.last_result.get("winner", 0))
 		status_str = "♦ %s获得最终胜利！" % ("你" if winner == game.local_id() else game.name_for(winner) + " ")
@@ -710,10 +795,10 @@ func _update_status() -> void:
 	if status_label.text != status_str:
 		status_label.text = status_str
 		status_label.add_theme_color_override("font_color",
-			Ink.CRIMSON if (_presenting_result or game.phase in ["settlement", "result", "ended", "aborted"]) else Ink.INK_SOFT)
+			Ink.CRIMSON if (_presenting_result or game.phase in ["settlement", "super", "result", "ended", "aborted"]) else Ink.INK_SOFT)
 
 func _process(_delta: float) -> void:
-	if visible and game != null and game.phase in ["choosing", "settlement"]:
+	if visible and game != null and game.phase in ["choosing", "settlement", "super"]:
 		_update_status()
 
 func _open_card_menu(button: Button) -> void:
@@ -729,7 +814,7 @@ func _open_card_menu(button: Button) -> void:
 			action_menu.set_special_card(HandCard.SPECIAL_NAMES["defense"],
 				"被命中时保住本轮筹码。" if game.game_mode == Rules.Mode.GREED else "被命中时保住最后 1 点生命。")
 		"super":
-			action_menu.set_special_card(HandCard.SPECIAL_NAMES["super"], "最终位移额外增加 %d 格。" % int(game.super_steps))
+			action_menu.set_special_card(HandCard.SPECIAL_NAMES["super"], "指针停稳后使位移 +1 / −1 / 不动。")
 		_:
 			action_menu.set_card_value(int(button.get("value")))
 
@@ -771,12 +856,12 @@ func _use_selected_special() -> void:
 	if not is_instance_valid(_selected_card) or _selected_card.disabled:
 		return
 	var kind: String = str(_selected_card.get("kind"))
-	_place_selected_on_table(1 if kind == "super" else 0)
+	_place_selected_on_table(0)
 	_close_card_menu()
 	if kind == "defense":
 		game.submit_action({"type": kind})
 	elif kind == "super":
-		game.submit_settlement(true)
+		game.submit_action({"type": "super"})
 
 func _place_selected_on_table(slot: int) -> void:
 	var origin: Vector2 = _selected_card.get_global_transform() * (_selected_card.size * 0.5)
@@ -789,7 +874,7 @@ func _on_primary() -> void:
 	if game.phase == "choosing":
 		game.submit_action({"type": "pass"})
 	elif game.phase == "settlement":
-		game.submit_settlement(false)
+		game.submit_settlement()
 	elif game.phase in ["ended", "aborted"]:
 		restart_requested.emit()
 

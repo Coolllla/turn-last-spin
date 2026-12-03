@@ -45,7 +45,7 @@ func handle_command(player_id: int, kind: String, payload: Dictionary) -> void:
 				_publish_lobby(room)
 		"start":
 			_start_match(room, player_id)
-		"commit", "buy_card", "settlement_choice":
+		"commit", "buy_card", "settlement_choice", "super_choice":
 			if room.match_session == null:
 				_error(player_id, "当前没有进行中的对局。")
 				return
@@ -56,6 +56,8 @@ func handle_command(player_id: int, kind: String, payload: Dictionary) -> void:
 					room.match_session.purchase(player_id, payload)
 				"settlement_choice":
 					room.match_session.submit_settlement(player_id, payload)
+				"super_choice":
+					room.match_session.submit_super_choice(player_id, payload)
 		"return_lobby":
 			if player_id != room.owner_id or room.match_session == null or not room.match_session.is_finished():
 				_error(player_id, "只有房主可以在结束后返回大厅。")

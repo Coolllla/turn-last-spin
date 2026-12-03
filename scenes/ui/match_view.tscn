@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://cqkj8o2tgi8wd" path="res://scripts/ui/round_heading.gd" id="12_heading"]
 [ext_resource type="Script" path="res://scripts/ui/editorial_paper.gd" id="13_paper"]
 [ext_resource type="Script" path="res://scripts/ui/editorial_box.gd" id="14_box"]
+[ext_resource type="PackedScene" path="res://scenes/ui/super_choice.tscn" id="15_super"]
 [ext_resource type="SystemFont" path="res://ui/fonts/cjk_serif.tres" id="9_cjk_serif"]
 [ext_resource type="SystemFont" path="res://ui/fonts/cjk_sans.tres" id="9_cjk_sans"]
 
@@ -434,3 +435,6 @@ offset_left = 126.0
 offset_top = 535.0
 offset_right = 402.0
 offset_bottom = 683.0
+
+[node name="SuperChoice" parent="." instance=ExtResource("15_super")]
+layout_mode = 1

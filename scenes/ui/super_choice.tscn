@@ -1,0 +1,125 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/super_choice.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/editorial_theme.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/editorial_box.gd" id="3"]
+
+[node name="SuperChoice" type="Control"]
+visible = false
+z_index = 90
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0705882, 0.0627451, 0.054902, 0.62)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -250.0
+offset_top = -168.0
+offset_right = 250.0
+offset_bottom = 168.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+
+[node name="Frame" type="PanelContainer" parent="Panel"]
+layout_mode = 2
+script = ExtResource("3")
+ink_seed = 41
+double_frame = true
+padding_h = 24
+padding_v = 22
+
+[node name="Column" type="VBoxContainer" parent="Panel/Frame"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Eyebrow" type="Label" parent="Panel/Frame/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 10
+text = "SETTLE // SUPER CARD"
+
+[node name="Title" type="Label" parent="Panel/Frame/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.141176, 0.215686, 1)
+theme_override_font_sizes/font_size = 22
+text = "指针停稳 · 超级卡"
+
+[node name="Landing" type="Label" parent="Panel/Frame/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.176471, 0.164706, 0.14902, 1)
+theme_override_font_sizes/font_size = 16
+text = "指针停在  01  ·  a"
+
+[node name="Status" type="Label" parent="Panel/Frame/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
+
+[node name="Choices" type="HBoxContainer" parent="Panel/Frame/Column"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Plus" type="Button" parent="Panel/Frame/Column/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_type_variation = &"CrimsonButton"
+theme_override_font_sizes/font_size = 16
+text = "+1 格"
+
+[node name="Stay" type="Button" parent="Panel/Frame/Column/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_type_variation = &"InkButton"
+theme_override_font_sizes/font_size = 16
+text = "不动"
+
+[node name="Minus" type="Button" parent="Panel/Frame/Column/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 16
+text = "−1 格"
+
+[node name="Hint" type="Label" parent="Panel/Frame/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 0.85)
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+text = "每张超级卡独立计一次位移，所有选择在指针停稳后一并生效。"
+
+[connection signal="pressed" from="Panel/Frame/Column/Choices/Plus" to="." method="_on_plus_pressed"]
+[connection signal="pressed" from="Panel/Frame/Column/Choices/Stay" to="." method="_on_stay_pressed"]
+[connection signal="pressed" from="Panel/Frame/Column/Choices/Minus" to="." method="_on_minus_pressed"]

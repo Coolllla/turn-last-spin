@@ -53,7 +53,8 @@ func _run() -> void:
 	_check(Economy.purchase(split, 1, "change") and Economy.purchase(split, 4, "super"), "buy change and super")
 	var public: Dictionary = Rules.public_state(split)
 	_check(public["hidden_card_counts"] == {1: 1, 2: 0, 3: 0, 4: 1}, "public backs only show totals")
-	var actions: Dictionary = {1: {"type": "change", "value": 2}, 2: {"type": "play", "card_id": 21, "sign": 1}}
+	var actions: Dictionary = {1: {"type": "change", "value": 2}, 2: {"type": "play", "card_id": 21, "sign": 1},
+		4: {"type": "super"}}
 	_check(not Rules.valid_action(split, 1, {"type": "change", "value": 5}), "change bounded by live player count")
 	_check(not Rules.valid_action(split, 1, {"type": "change", "value": 2.5}), "change requires integer points")
 	_check(Rules.preview_delta(split, actions) == 3, "preview excludes super")
@@ -61,11 +62,18 @@ func _run() -> void:
 	signed_actions[1]["sign"] = -1
 	_check(Rules.preview_delta(split, signed_actions) == -1, "change can subtract points")
 	_check(not Rules.valid_action(split, 1, {"type": "change", "value": 2, "sign": 0}), "change requires a valid direction")
-	_check(not Rules.finish_round(split, actions, [4, 4])["ok"], "duplicate super rejected before consumption")
+	_check(Rules.valid_action(split, 4, {"type": "super"}), "super card is an action choice like other special cards")
+	var invalid_state: Dictionary = split.duplicate(true)
+	_check(not Rules.finish_round(invalid_state, actions, {4: 2})["ok"], "super choice is bounded to -1/0/+1")
 	_check(Economy.owns(split, 1, "change") and Economy.owns(split, 4, "super"), "failed validation changes nothing")
-	var result: Dictionary = Rules.finish_round(split, actions, [4])
+	var prepared: Dictionary = Rules.prepare_round(split, actions)
+	_check(prepared["ok"] and prepared["base_delta"] == 3 and prepared["super_count"] == 1,
+		"super is committed but skipped in the base displacement")
+	_check(not Rules.resolve_round(split, prepared, {4: 2})["ok"], "super choice is bounded to -1/0/+1")
+	var result: Dictionary = Rules.resolve_round(split, prepared, {4: 1})
 	_check(result["ok"] and result["stats_valid"], "special cards preserve normal hand statistics")
-	_check(result["delta"] == 4 and result["super_count"] == 1 and result["eliminated"] == 3, "super changes final target")
+	_check(result["delta"] == 4 and result["super_count"] == 1 and result["eliminated"] == 3,
+		"super choice adjusts the final displacement")
 	_check(result["super_users"] == [4] and result["public"]["hidden_card_counts"] == {1: 0, 2: 0, 4: 0},
 		"settlement reveals the super user and updates hidden counts")
 	_check(result["reward_steps"] == 4 and result["play_reward"] == 40, "full rotations use n reward steps")
