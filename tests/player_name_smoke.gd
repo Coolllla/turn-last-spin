@@ -48,6 +48,17 @@ func _run() -> void:
 	game.start_local_test(3, 5, Rules.Mode.CLASSIC)
 	_check(game.name_for(1) == "自定义玩家", "local roster uses nickname")
 	_check(scene.get_node("ModeMenu/Stage/NicknameInput") is LineEdit, "native nickname control exists")
+	# 核验实际轮盘席位和绘制函数消费的文字，而不只验证名册。
+	var wheel = scene.get_node("MatchView/Table/Wheel")
+	var own_index: int = wheel.seats.find_custom(func(seat: Dictionary) -> bool: return seat["id"] == game.local_id())
+	_check(own_index >= 0, "local seat reaches wheel")
+	if own_index >= 0:
+		var own_seat: Dictionary = wheel.seats[own_index]
+		_check(own_seat["name"] == "自定义玩家", "wheel receives real nickname")
+		_check(wheel._local_rim_caption(own_seat, false) == "♦ 自定义玩家（你）  ·  HP 5", "local rim renders nickname and HP")
+		_check(wheel._local_rim_caption(own_seat, true).ends_with("命中!"), "hit caption retains status")
+		var long_name := "名".repeat(PlayerName.MAX_LENGTH)
+		_check(wheel._local_rim_caption({"name": long_name}, false) == "♦ %s（你）" % long_name, "long name and greed caption are preserved")
 	rooms.queue_free()
 	scene.queue_free()
 	if not _failed:
