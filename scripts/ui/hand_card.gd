@@ -6,9 +6,9 @@ const Ink = preload("res://scripts/ui/editorial_ink.gd")
 
 const SPECIAL_NAMES := {"defense": "防御卡", "change": "变化卡", "super": "超级卡"}
 const SPECIAL_HINTS := {
-	"defense": "出牌阶段使用，保住最后 1 点生命",
+	"defense": "保住最后 1 点生命，本轮无收益",
 	"change": "出牌阶段使用，先选点数，再选加或减",
-	"super": "出牌阶段使用，指针停稳后选择 +1 / 不动 / −1"
+	"super": "停盘后使用，位移 +1 或 −1"
 }
 
 @export var card_id: int = -1
@@ -53,8 +53,8 @@ func _update_face() -> void:
 		tooltip_text = SPECIAL_HINTS[kind]
 		accessibility_name = "%s ×%d" % [SPECIAL_NAMES[kind], quantity]
 	else:
-		tooltip_text = "数字牌 %d（点击选择加或减）" % value
-		accessibility_name = "数字牌 %d" % value
+		tooltip_text = "数字牌 %+d（点击出牌）" % value
+		accessibility_name = "数字牌 %+d" % value
 	text = ""
 	queue_redraw()
 
@@ -89,7 +89,7 @@ func _draw() -> void:
 		_draw_number_face(rect, font, serif, fg, accent, hovered)
 
 func _draw_number_face(rect: Rect2, font: Font, serif: Font, fg: Color, accent: Color, hovered: bool) -> void:
-	var val_str := str(value)
+	var val_str := "%+d" % value
 	# 左上 & 右下倒置扑克角标（数字 + 朱红方块 ♦）
 	if show_corner and font != null:
 		var tl := rect.position + Vector2(12.0, 15.0)

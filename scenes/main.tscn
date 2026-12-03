@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://cxatrsesl37eg" path="res://scripts/session/game_session.gd" id="3_session"]
 [ext_resource type="PackedScene" uid="uid://ky661k0wxs7n" path="res://scenes/ui/match_view.tscn" id="4_match"]
 [ext_resource type="PackedScene" uid="uid://btk0fpkcd5rcp" path="res://scenes/ui/mode_menu.tscn" id="5_menu"]
-[ext_resource type="Script" uid="uid://cqrc0bp7kkcn1" path="res://scripts/core/economy_settings.gd" id="6_economy"]
+[ext_resource type="Resource" path="res://ui/economy_settings.tres" id="6_economy"]
 [ext_resource type="Theme" uid="uid://daj6mxbdagpdl" path="res://ui/editorial_theme.tres" id="7_theme"]
 [ext_resource type="Script" uid="uid://dood2nf0y4a72" path="res://scripts/ui/editorial_paper.gd" id="8_paper"]
 [ext_resource type="FontVariation" uid="uid://ck4onpkxgjcch" path="res://ui/fonts/cjk_sans.tres" id="9_cjk_sans"]
@@ -17,9 +17,6 @@
 [ext_resource type="Script" uid="uid://csvmux38t1blo" path="res://scripts/ui/cut_ribbon_button.gd" id="14_cut_btn"]
 [ext_resource type="Script" uid="uid://bw1v5dr1rnl8g" path="res://scripts/ui/cut_option_strip.gd" id="15_cut_strip"]
 [ext_resource type="Script" uid="uid://7muguve51e1r" path="res://scripts/ui/settings_backdrop.gd" id="16_settings_bg"]
-
-[sub_resource type="Resource" id="Resource_economy"]
-script = ExtResource("6_economy")
 
 [sub_resource type="SystemFont" id="EditorialMono"]
 fallbacks = Array[Font]([ExtResource("9_cjk_sans")])
@@ -124,7 +121,7 @@ script = ExtResource("2_net")
 
 [node name="Session" type="Node" parent="." unique_id=1044598024]
 script = ExtResource("3_session")
-economy_settings = SubResource("Resource_economy")
+economy_settings = ExtResource("6_economy")
 
 [node name="Background" type="Control" parent="." unique_id=1740488825]
 layout_mode = 1

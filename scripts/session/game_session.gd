@@ -6,6 +6,7 @@ const NetBridge = preload("res://scripts/network/net_bridge.gd")
 const Rules = preload("res://scripts/core/game_rules.gd")
 const Commit = preload("res://scripts/network/action_commit.gd")
 const MatchSession = preload("res://scripts/server/match_session.gd")
+const Economy = preload("res://scripts/core/economy.gd")
 const EconomySettings = preload("res://scripts/core/economy_settings.gd")
 const PresentationTiming = preload("res://scripts/core/round_presentation_timing.gd")
 @export var economy_settings: EconomySettings = EconomySettings.new()
@@ -27,28 +28,19 @@ var special_cards: Dictionary = {}
 var card_prices: Dictionary = {}
 var batch_purchases := false
 var economy_notice := ""
-var super_steps := 1
-var settlement_delta := 0
-var settlement_submitted := false
-var super_ids: Array = []
-var super_confirmed_ids: Array = []
+var super_direction := 0
 var super_submitted := false
-var super_choice := 0
-var super_base_index := 0
-var super_shift := 0
-var super_seconds := 8.0
+var round_preview: Dictionary = {}
+var _purchases: Dictionary = {}
 var sealed_action: Dictionary = {}
 var sealed_hash := ""
 var sealed_nonce := ""
-var commit_count := 0
 var committed_ids: Array = []
-var settlement_ids: Array = []
 var _local_match: MatchSession
 var _local_serial := 0
 var public: Dictionary = {}
 var last_result: Dictionary = {}
 var match_id := 0
-var confirmed_count := 0
 var _player_id := 0
 var _resume_token := ""
 var _address := ""
@@ -126,7 +118,7 @@ func all_ready() -> bool:
 	return true
 
 func seconds_left() -> int:
-	if phase not in ["choosing", "settlement", "super"]:
+	if phase not in ["choosing", "super_window"]:
 		return 0
 	return ceili(phase_time_left())
 
@@ -134,36 +126,28 @@ func phase_time_left() -> float:
 	return maxf(0.0, float(_deadline_ms - Time.get_ticks_msec()) / 1000.0)
 
 func can_buy_cards() -> bool:
-	return phase in ["choosing", "settlement", "super", "result"] and public.get("alive", []).has(local_id())
+	return phase in ["choosing", "result"] and public.get("alive", []).has(local_id())
 
 func table_action() -> Dictionary:
-	if phase in ["choosing", "settlement"] and (_submitting or _locked):
+	if phase in ["choosing", "round_preview", "super_window"] and (_submitting or _locked):
 		return sealed_action
 	return {}
 
 func special_card_count(kind: String) -> int:
 	var owned: int = int(special_cards.get(kind, 0))
-	if table_action().get("type") == kind:
+	if table_action().get("type") == kind or (kind == "super" and phase == "super_window" and super_direction != 0):
 		return maxi(0, owned - 1)
 	return owned
 
-func can_settle() -> bool:
-	return phase == "settlement" and not settlement_submitted and public.get("alive", []).has(local_id())
+func can_use_super() -> bool:
+	return phase == "super_window" and phase_time_left() > 0.0 and not super_submitted and special_card_count("super") > 0 and public.get("alive", []).has(local_id())
 
-func can_choose_super() -> bool:
-	return phase == "super" and super_ids.has(local_id()) and not super_submitted
+func shop_price(kind: String) -> int:
+	var base: int = card_prices.get(kind, -1)
+	return Economy.quote_price(base, _purchases.get(kind, 0)) if game_mode == Rules.Mode.GREED else base
 
-func submit_super_choice(choice: int) -> void:
-	if not can_choose_super() or choice not in [-1, 0, 1]:
-		return
-	super_submitted = true
-	super_choice = choice
-	changed.emit()
-	var payload := {"match_id": match_id, "round": public.get("round", 0), "choice": choice}
-	if role == "local":
-		_local_match.submit_local_super_choice(1, choice)
-	else:
-		_net.send_command("super_choice", payload.merged({"code": room_code}))
+func shop_cost(kind: String, quantity: int) -> int:
+	return Economy.order_cost(card_prices, _purchases, {kind: quantity}, balance, game_mode == Rules.Mode.GREED)
 
 func buy_special_card(kind: String) -> void:
 	buy_special_cards({kind: 1})
@@ -171,16 +155,8 @@ func buy_special_card(kind: String) -> void:
 func buy_special_cards(order: Dictionary) -> void:
 	if not can_buy_cards() or order.is_empty():
 		return
-	var remaining := balance
-	for kind in order:
-		var quantity: Variant = order[kind]
-		var price: int = card_prices.get(kind, -1)
-		if not quantity is int or quantity <= 0 or price < 0:
-			return
-		@warning_ignore("integer_division")
-		if price > remaining / quantity:
-			return
-		remaining -= price * quantity
+	if Economy.order_cost(card_prices, _purchases, order, balance, game_mode == Rules.Mode.GREED) < 0:
+		return
 	var payload := {"match_id": match_id}
 	var first: Variant = order.keys()[0]
 	if order.size() == 1 and order[first] == 1:
@@ -194,16 +170,17 @@ func buy_special_cards(order: Dictionary) -> void:
 	else:
 		_net.send_command("buy_card", payload.merged({"code": room_code}))
 
-func submit_settlement(_use_super: bool = false) -> void:
-	if not can_settle():
+func submit_super(direction: int) -> void:
+	if not can_use_super() or direction not in [-1, 0, 1]:
 		return
-	settlement_submitted = true
+	super_submitted = true
+	super_direction = direction
 	changed.emit()
-	var payload := {"match_id": match_id, "round": public["round"]}
+	var payload := {"match_id": match_id, "round": public["round"], "direction": direction}
 	if role == "local":
-		_local_match.submit_local_settlement(1)
+		_local_match.submit_local_super(1, direction)
 	else:
-		_net.send_command("settlement_choice", payload.merged({"code": room_code}))
+		_net.send_command("super_choice", payload.merged({"code": room_code}))
 
 func set_game_mode(mode: Rules.Mode) -> void:
 	if phase == "lobby" and is_room_owner() and mode in Rules.Mode.values():
@@ -275,7 +252,8 @@ func submit_action(action: Dictionary) -> void:
 		_net.send_command("commit", {"code": room_code, "match_id": match_id,
 			"round": public["round"], "hash": sealed_hash,
 			"action": sealed_action.duplicate(true), "nonce": sealed_nonce})
-	_set_status("行动提交中，等待专服确认。")
+	if phase == "choosing":
+		_set_status("行动提交中，等待专服确认。")
 
 func _start_connection() -> void:
 	_connection_timer.start(CONNECT_TIMEOUT)
@@ -330,10 +308,10 @@ func _clear_match() -> void:
 	match_id = 0
 	public = {}
 	last_result = {}
-	confirmed_count = 0
-	commit_count = 0
 	committed_ids.clear()
-	settlement_ids.clear()
+	round_preview.clear()
+	super_direction = 0
+	super_submitted = false
 	_submitting = false
 	_locked = false
 	sealed_hash = ""
@@ -344,14 +322,7 @@ func _clear_match() -> void:
 	card_prices.clear()
 	batch_purchases = false
 	economy_notice = ""
-	settlement_delta = 0
-	settlement_submitted = false
-	super_ids.clear()
-	super_confirmed_ids.clear()
-	super_submitted = false
-	super_choice = 0
-	super_base_index = 0
-	super_shift = 0
+	_purchases.clear()
 
 func _on_client_event(kind: String, payload: Dictionary) -> void:
 	if phase in ["connecting", "reconnecting"]:
@@ -392,8 +363,6 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			game_mode = payload.get("mode", Rules.Mode.CLASSIC)
 			card_prices = payload.get("card_prices", {}).duplicate()
 			batch_purchases = payload.get("batch_purchases", false)
-			super_steps = int(payload.get("super_steps", 1))
-			super_seconds = float(payload.get("super_seconds", 8.0))
 			balance = 0
 			special_cards.clear()
 			economy_notice = ""
@@ -403,6 +372,7 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 				return
 			var next_balance: int = int(payload.get("balance", 0))
 			special_cards = payload.get("cards", {}).duplicate()
+			_purchases = payload.get("purchases", {}).duplicate()
 			economy_notice = str(payload.get("notice", ""))
 			if phase in ["result", "ended"] and next_balance > balance and economy_notice.is_empty():
 				economy_notice = "本轮获币 +%dr" % (next_balance - balance)
@@ -413,15 +383,15 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 				return
 			public["hidden_card_counts"] = payload.get("counts", {}).duplicate()
 			public["balances"] = payload.get("balances", {}).duplicate()
+			public["greed_pool"] = int(payload.get("greed_pool", 0))
 			changed.emit()
 		"round_intro":
 			if payload.get("match_id") != match_id:
 				return
 			phase = "round_intro"
 			committed_ids.clear()
-			settlement_ids.clear()
-			super_ids.clear()
-			super_confirmed_ids.clear()
+			round_preview.clear()
+			super_direction = 0
 			super_submitted = false
 			public = payload.get("public", {}).duplicate(true)
 			var duration := float(payload.get("duration", PresentationTiming.DEFAULT_TURN_INTRO_SECONDS))
@@ -433,11 +403,9 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			game_mode = public.get("mode", game_mode)
 			initial_lives = int(public.get("initial_lives", initial_lives))
 			phase = "choosing"
-			commit_count = 0
 			committed_ids.clear()
-			settlement_ids.clear()
-			super_ids.clear()
-			super_confirmed_ids.clear()
+			round_preview.clear()
+			super_direction = 0
 			super_submitted = false
 			_submitting = false
 			_locked = false
@@ -450,48 +418,22 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			_submitting = false
 			_locked = true
 			_set_status("服务端已锁定本轮行动。")
-		"commit_count", "confirmed_count":
-			if payload.get("match_id", match_id) != match_id or payload.get("round", public.get("round")) != public.get("round"):
-				return
-			commit_count = int(payload.get("count", 0))
-			confirmed_count = commit_count
-			committed_ids = payload.get("ids", committed_ids).duplicate()
-			changed.emit()
-		"settlement_started":
-			phase = "settlement"
-			settlement_delta = int(payload.get("delta", 0))
-			settlement_submitted = false
-			settlement_ids.clear()
-			_deadline_ms = Time.get_ticks_msec() + int(float(payload.get("duration", 5.0)) * 1000.0)
-			_set_status("确认结算后指针停稳，再结算已打出的超级卡。")
-		"settlement_confirmed":
-			if phase == "settlement" and payload.get("match_id") == match_id and payload.get("round") == public.get("round"):
-				settlement_ids = payload.get("ids", []).duplicate()
+		"confirmed_actions":
+			if payload.get("match_id") == match_id and payload.get("round") == public.get("round"):
+				committed_ids = payload["ids"].duplicate()
 				changed.emit()
-		"settlement_rejected":
-			settlement_submitted = false
-			_set_status("结算确认失败，请重试。")
-		"super_started":
-			if payload.get("match_id") != match_id:
+		"round_preview", "super_window":
+			if payload.get("match_id") != match_id or payload.get("round") != public.get("round"):
 				return
-			phase = "super"
-			super_ids = payload.get("ids", []).duplicate()
-			super_confirmed_ids.clear()
-			super_submitted = false
-			super_choice = 0
-			super_base_index = int(payload.get("base_target_index", 0))
-			super_seconds = float(payload.get("duration", super_seconds))
-			if payload.has("public"):
-				public = payload["public"].duplicate(true)
-			_deadline_ms = Time.get_ticks_msec() + int(super_seconds * 1000.0)
-			_set_status("指针已停稳，超级卡持有者同时选择位移。")
-		"super_confirmed":
-			if phase == "super" and payload.get("match_id") == match_id and payload.get("round") == public.get("round"):
-				super_confirmed_ids = payload.get("ids", []).duplicate()
-				changed.emit()
+			phase = kind
+			round_preview = payload["preview"].duplicate(true)
+			_deadline_ms = Time.get_ticks_msec() + roundi(float(payload["duration"]) * 1000.0)
+			_set_status("可使用超级卡调整最终位移" if kind == "super_window" else "公开本轮出牌")
 		"super_rejected":
-			super_submitted = false
-			_set_status("超级卡选择失败，请重新选择。")
+			if phase == "super_window" and payload.get("match_id") == match_id and payload.get("round") == public.get("round"):
+				super_direction = 0
+				super_submitted = false
+				_set_status("超级卡提交失败，请重新选择。")
 		"match_snapshot":
 			_apply_snapshot(payload)
 		"action_rejected":
@@ -508,14 +450,6 @@ func _on_client_event(kind: String, payload: Dictionary) -> void:
 			last_result = payload.duplicate(true)
 			public = payload.get("public", {}).duplicate(true)
 			game_mode = public.get("mode", game_mode)
-			if payload.get("pending_super", false):
-				phase = "result"
-				_set_status("指针已停稳，等待超级卡结算。")
-				return
-			super_shift = int(payload.get("super_shift", 0))
-			super_ids.clear()
-			super_confirmed_ids.clear()
-			super_submitted = false
 			phase = "ended" if int(payload.get("winner", 0)) != 0 else "result"
 			_show_round_result()
 		"aborted":
@@ -544,32 +478,23 @@ func _apply_snapshot(payload: Dictionary) -> void:
 	game_mode = payload.get("mode", game_mode)
 	card_prices = payload.get("card_prices", {}).duplicate()
 	batch_purchases = payload.get("batch_purchases", false)
-	super_steps = int(payload.get("super_steps", super_steps))
 	var wallet: Dictionary = payload.get("wallet", {})
 	balance = int(wallet.get("balance", 0))
 	special_cards = wallet.get("cards", {}).duplicate()
+	_purchases = wallet.get("purchases", {}).duplicate()
 	last_result = payload.get("last_result", {}).duplicate(true)
-	commit_count = int(payload.get("confirmed_count", 0))
 	committed_ids = payload.get("committed_ids", []).duplicate()
-	settlement_ids = payload.get("settlement_ids", []).duplicate()
-	confirmed_count = commit_count
 	_locked = bool(payload.get("locked", false))
 	_submitting = false
-	settlement_delta = int(payload.get("settlement_delta", 0))
-	settlement_submitted = bool(payload.get("settlement_submitted", false))
-	super_ids = payload.get("super_ids", []).duplicate()
-	super_confirmed_ids = payload.get("super_confirmed_ids", []).duplicate()
-	super_submitted = bool(payload.get("super_submitted", false))
-	super_choice = int(payload.get("super_choice", 0))
-	super_base_index = int(payload.get("super_base_index", 0))
-	super_seconds = float(payload.get("super_seconds", super_seconds))
-	if not same_round or not settlement_submitted:
-		_deadline_ms = Time.get_ticks_msec() + int(payload.get("remaining_ms", 0))
+	round_preview = payload.get("preview", {}).duplicate(true)
+	super_direction = int(payload.get("super_direction", 0))
+	super_submitted = bool(payload.get("super_submitted", super_direction != 0))
+	_deadline_ms = Time.get_ticks_msec() + int(payload.get("remaining_ms", 0))
 	if not same_round:
 		sealed_action.clear()
 		sealed_hash = ""
 		sealed_nonce = ""
-	if not last_result.is_empty() and phase in ["result", "ended"] and not last_result.get("pending_super", false):
+	if not last_result.is_empty() and phase in ["result", "ended"]:
 		_show_round_result()
 	else:
 		_set_status("对局状态已恢复。")

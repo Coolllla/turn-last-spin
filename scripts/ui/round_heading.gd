@@ -28,11 +28,6 @@ var phase_urgent: bool = false:
 		if phase_urgent != value:
 			phase_urgent = value
 			queue_redraw()
-var locked_text: String = "":
-	set(value):
-		if locked_text != value:
-			locked_text = value
-			queue_redraw()
 
 var _pulse: float = 0.0
 
@@ -101,11 +96,7 @@ func _draw() -> void:
 	Ink.draw_centered_text(self, mono, "TURN", Vector2(left_center_x - 24.0, mid_y - 2.0), 12, Ink.INK_SOFT)
 	Ink.draw_centered_text(self, serif, "%02d" % maxi(0, number), Vector2(left_center_x + 22.0, mid_y - 1.0), 26, Ink.INK)
 
-	# 右侧翼：阶段与锁定人数
+	# 右侧翼：当前阶段
 	var right_center_x := (clock_rect.end.x + bar_rect.end.x) * 0.5
 	var cap_col := Ink.CRIMSON if (phase_urgent or urgent) else Ink.INK
-	if locked_text.is_empty():
-		Ink.draw_centered_text(self, font, phase_caption, Vector2(right_center_x, mid_y), 14, cap_col)
-	else:
-		Ink.draw_centered_text(self, font, phase_caption, Vector2(right_center_x, mid_y - 9.0), 13, cap_col)
-		Ink.draw_centered_text(self, mono, locked_text, Vector2(right_center_x, mid_y + 11.0), 11, Ink.INK_SOFT)
+	Ink.draw_centered_text(self, font, phase_caption, Vector2(right_center_x, mid_y), 14, cap_col)

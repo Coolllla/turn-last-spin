@@ -8,6 +8,10 @@ const Reel = preload("res://scripts/ui/reward_reel.gd")
 signal delivered(gain: int)
 
 @onready var panel: Control = $Panel
+@onready var formula: Control = $Panel/VBox/Formula
+@onready var base_box: Control = $Panel/VBox/Receipt/Base
+@onready var base_reel: Reel = $Panel/VBox/Receipt/Base/Reel
+@onready var share_label: Label = $Panel/VBox/Receipt/Share/Label
 @onready var rate: Reel = $Panel/VBox/Formula/Rate
 @onready var operator: Reel = $Panel/VBox/Formula/Operator
 @onready var steps_reel: Reel = $Panel/VBox/Formula/Steps
@@ -22,16 +26,23 @@ var _flight: float = -1.0:
 		_flight = value
 		queue_redraw()
 
-func play(gain: int, result: Dictionary, destination: Control) -> void:
+func play(gain: int, result: Dictionary, destination: Control, player_id: int) -> void:
 	cancel()
 	_destination = destination
 	panel.modulate.a = 1.0
 	var steps: int = maxi(1, int(result.get("reward_steps", 1)))
 	var seats: int = maxi(1, (result.get("actions", []) as Array).size())
-	var play_reward: int = int(result.get("play_reward", gain))
+	var payout: Dictionary = result.get("greed_payouts", {}).get(player_id, {})
+	var play_reward: int = int(payout.get("play", result.get("play_reward", gain)))
+	var base: int = payout.get("base", 0)
 	@warning_ignore("integer_division")
 	var coefficient: int = play_reward / steps
-	var inherited: int = gain - play_reward
+	var inherited: int = payout.get("pool", gain - play_reward)
+	formula.visible = payout.is_empty() or play_reward > 0
+	base_box.visible = base > 0
+	if base_box.visible:
+		base_reel.prepare([_amount_track(base, "r", "+")])
+	share_label.text = "奖池分成" if not payout.is_empty() else "另分得"
 
 	rate.prepare([_amount_track(coefficient, "r")])
 	operator.prepare([PackedStringArray(["", "·", "×", "·", "×"])])
@@ -44,11 +55,15 @@ func play(gain: int, result: Dictionary, destination: Control) -> void:
 
 	_sequence = create_tween()
 	_sequence.tween_interval(Timing.REWARD_INTRO_SECONDS)
-	_sequence.tween_property(rate, "progress", 1.0, Timing.REWARD_RATE_SECONDS)
-	_sequence.tween_property(operator, "progress", 1.0, Timing.REWARD_OPERATOR_SECONDS)
-	_sequence.tween_property(steps_reel, "progress", 1.0, Timing.REWARD_STEPS_SECONDS)
+	if formula.visible:
+		_sequence.tween_property(rate, "progress", 1.0, Timing.REWARD_RATE_SECONDS)
+		_sequence.tween_property(operator, "progress", 1.0, Timing.REWARD_OPERATOR_SECONDS)
+		_sequence.tween_property(steps_reel, "progress", 1.0, Timing.REWARD_STEPS_SECONDS)
+	if base_box.visible:
+		_sequence.tween_property(base_reel, "progress", 1.0, Timing.REWARD_SHARE_SECONDS)
 	if share.visible:
-		_sequence.tween_property(share_reel, "progress", 1.0, Timing.REWARD_SHARE_SECONDS)
+		var reveal := _sequence.parallel() if base_box.visible else _sequence
+		reveal.tween_property(share_reel, "progress", 1.0, Timing.REWARD_SHARE_SECONDS)
 	_sequence.tween_property(total, "progress", 1.0, Timing.REWARD_TOTAL_SECONDS)
 	_sequence.tween_interval(Timing.REWARD_READ_SECONDS)
 	_sequence.tween_property(self, "_flight", 1.0, Timing.REWARD_FLIGHT_SECONDS).from(0.0)

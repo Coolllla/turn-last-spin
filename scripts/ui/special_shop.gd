@@ -94,7 +94,7 @@ func present(blocked: bool) -> void:
 		for kind in KINDS:
 			offers.append({
 				"kind": kind,
-				"price": int(game.card_prices.get(kind, -1))
+				"price": game.shop_price(kind)
 			})
 	balance = int(game.balance) if game != null else 0
 	_can_batch = bool(game.batch_purchases) if game != null else false
@@ -159,6 +159,11 @@ func _affordable(slot: int) -> int:
 		return int(balance >= price)
 	if price == 0:
 		return 99
+	if game.game_mode == Rules.Mode.GREED:
+		var quantity := 0
+		while game.shop_cost(KINDS[slot], quantity + 1) >= 0:
+			quantity += 1
+		return quantity
 	@warning_ignore("integer_division")
 	return balance / price
 
@@ -267,7 +272,8 @@ func _refresh_controls() -> void:
 		reduce_buttons[slot].disabled = quantity <= 0
 		add_buttons[slot].disabled = quantity >= limit
 		pickup_buttons[slot].disabled = quantity <= 0 or quantity > limit
-		pickup_buttons[slot].text = ("购买 ×%d" % quantity) if quantity > 1 else "购入库存"
+		var cost: int = game.shop_cost(KINDS[slot], quantity)
+		pickup_buttons[slot].text = "购买 · %dr" % cost if cost >= 0 else "购入库存"
 		card_buttons[slot].accessibility_name = "%s，单价 %dr" % [HandCard.SPECIAL_NAMES[offer["kind"]], int(offer["price"])]
 
 func _draw() -> void:
@@ -295,7 +301,10 @@ func _draw() -> void:
 	Ink.draw_pen_rect(self, cat, Color(Ink.PAPER_CARD, alpha), Color(Ink.INK, alpha), 2.3, 131, 0.9, 2.2, true)
 
 	# 标题栏
-	draw_string(_font, cat.position + Vector2(24.0, 32.0), "BLACK MARKET // 暗市特殊牌补给",
+	var catalog_note := "暗市特殊牌补给"
+	if game != null and game.game_mode == Rules.Mode.GREED:
+		catalog_note = "每张道具实付价的一半进入公共奖池"
+	draw_string(_font, cat.position + Vector2(24.0, 32.0), catalog_note,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(Ink.INK_SOFT, alpha))
 	draw_string(_font, cat.position + Vector2(24.0, 58.0), "♦  外交公文包商店",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(Ink.INK, alpha))
@@ -336,7 +345,8 @@ func _draw() -> void:
 		# 卡名 + 单价
 		var card_name: String = HandCard.SPECIAL_NAMES[kind]
 		Ink.draw_centered_text(self, _font, card_name, Vector2(slot_rect.get_center().x, card_rect.end.y + 20.0), 16, Color(Ink.INK, alpha))
-		Ink.draw_centered_text(self, _font, "%dr / 张" % price, Vector2(slot_rect.get_center().x, card_rect.end.y + 42.0), 15, Color(Ink.CRIMSON, alpha))
+		var quote := "下张 %dr" % price if game != null and game.game_mode == Rules.Mode.GREED else "%dr / 张" % price
+		Ink.draw_centered_text(self, _font, quote, Vector2(slot_rect.get_center().x, card_rect.end.y + 42.0), 15, Color(Ink.CRIMSON, alpha))
 
 		# 简明效果说明
 		var desc := _description_for(kind)
@@ -417,9 +427,9 @@ func _draw_catalog_card(rect: Rect2, kind: String, alpha: float) -> void:
 
 func _description_for(kind: String) -> String:
 	if kind == "defense" and game != null and game.game_mode == Rules.Mode.GREED:
-		return "出牌阶段使用，命中时保住全部筹码。"
+		return "出牌阶段使用，命中时保住筹码，本轮无收益。"
 	if kind == "super":
-		return "出牌阶段使用，指针停稳后选择 +1 / 不动 / −1。"
+		return "停盘后使用，最终位移 +1 或 −1。"
 	return str(HandCard.SPECIAL_HINTS.get(kind, ""))
 
 func _wrap_short(text: String, max_chars: int) -> Array[String]:

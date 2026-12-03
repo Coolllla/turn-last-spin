@@ -23,28 +23,21 @@ func _run() -> void:
 	if not await _until(func(): return game.special_card_count("super") > 0, 2.0):
 		return _fail("购买超级卡后手牌未更新")
 
-	var super_button = view.hand_fan.get_node_or_null("SpecialCard_super")
-	if super_button == null:
+	if view.hand_fan.get_node_or_null("SpecialCard_super") == null:
 		return _fail("购买后未出现超级卡手牌")
-	view._open_card_menu(super_button)
-	view._use_selected_special()
-	if not await _until(func(): return game.phase == "settlement", 2.0):
-		return _fail("未进入确认结算阶段")
-	game.submit_settlement()
-	if not await _until(func(): return game.phase == "result", 2.0):
+	game.submit_action({"type": "pass"})
+	if not await _until(func(): return game.phase == "round_preview", 2.0):
 		return _fail("未先进入基础位移的待定结果")
-	var base_delta: int = int(game.last_result.get("delta", 0))
-	if not bool(game.last_result.get("pending_super", false)):
-		return _fail("基础位移阶段错误地包含了超级卡")
+	var base_delta: int = int(game.round_preview.get("delta", 0))
 
-	if not await _until(func(): return game.phase == "super" and view.super_choice.visible, 8.0):
+	if not await _until(func(): return game.phase == "super_window" and view.super_choice.visible, 12.0):
 		return _fail("指针停稳后未弹出超级卡同时选择面板")
-	if not view.super_choice.plus_button.disabled and not game.can_choose_super():
+	if view.super_choice.plus_button.disabled or not game.can_use_super():
 		return _fail("超级卡选择按钮状态错误")
 	view.super_choice.plus_button.pressed.emit()
-	if not await _until(func(): return game.phase in ["result", "ended"], 3.0):
+	if not await _until(func(): return game.phase in ["result", "ended"], game.phase_time_left() + 1.0):
 		return _fail("提交超级卡选择后未完成结算")
-	if not bool(game.last_result.get("super_settled", false)):
+	if game.last_result.get("super_choices", {}) != {game.local_id(): 1}:
 		return _fail("最终结果缺少超级卡标记")
 	if int(game.last_result.get("delta", 0)) != base_delta + 1:
 		return _fail("超级卡 +1 未作用到最终位移")

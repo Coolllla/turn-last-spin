@@ -1,5 +1,5 @@
 extends SceneTree
-## 测试 Godot 实际场景的商店输入、原钱包和镜头切换。
+## 测试 Godot 实际场景的商店输入、固定手牌、复利价格和超级卡窗口。
 const ClientScene = preload("res://scenes/main.tscn")
 const Rules = preload("res://scripts/core/game_rules.gd")
 
@@ -19,25 +19,25 @@ func _run() -> void:
 	if not await _until(func(): return view.round_announcement.visible and view.round_announcement.modulate.a > 0.9, intro_seconds + 0.5):
 		_fail("首轮缺少居中的回合提示")
 		return
-	if view.round_announcement.text != "turn 1" or game.phase != "round_intro" or view.round_label.visible:
+	if view.round_announcement.text != "TURN 1" or game.phase != "round_intro":
 		_fail("首轮回合提示的数字或时机错误")
 		return
 	await _capture("round_one_intro")
-	if not await _until(func(): return game.phase == "choosing" and view._initial_spin and view.wheel.view_height > 0.99 and absf(view.wheel.needle_angle - view.wheel.seat_angle(view.wheel.start_index)) < 0.001, intro_seconds + 2.5):
+	if not await _until(func(): return game.phase == "choosing" and view._initial_spin and absf(view.wheel.needle_angle - view.wheel.seat_angle(view.wheel.start_index)) < 0.001, intro_seconds + 2.5):
 		_fail("开局没有转到定位点")
 		return
 	if stop_hold >= 0.1:
 		await create_timer(stop_hold * 0.45).timeout
-		if not view._initial_spin or view.wheel.view_height < 0.99 or not view.primary_button.disabled:
+		if not view._initial_spin or not view.primary_button.disabled:
 			_fail("开局停盘时提前进入出牌阶段")
 			return
-		if not view.wheel.self_deal.is_empty() or not is_zero_approx(view.wheel.deal_progress):
+		if not view.wheel.self_deals.is_empty() or not is_zero_approx(view.wheel.deal_progress):
 			_fail("俯视停盘时不应发牌")
 			return
 	if not await _until(func(): return view.wheel.deal_progress > 0.52, stop_hold + 2.0):
 		_fail("回到正视后未发牌")
 		return
-	if not is_zero_approx(view.wheel.view_height) or view.wheel.self_deal.is_empty():
+	if view.wheel.self_deals.size() != 2:
 		_fail("发牌必须从正视镜头下的牌堆起飞")
 		return
 	await _capture("deck_deal")
@@ -83,10 +83,10 @@ func _run() -> void:
 	await process_frame
 	await _capture("shop")
 	await _click(shop.pickup_buttons[1])
-	if game.balance != 350 or game.special_cards != {"change": 2}:
-		_fail("单槽多张购买没有按原价一次扣款并入暗牌库存")
+	if game.balance != 325 or game.shop_price("change") != 113 or game.special_cards != {"change": 2}:
+		_fail("单槽多张购买没有按逐张复利一次扣款并入暗牌库存")
 		return
-	if game.public.hands[game.local_id()].size() != 1 or game.public.hidden_card_counts[game.local_id()] != 2:
+	if game.public.hands[game.local_id()].size() != 2 or game.public.hidden_card_counts[game.local_id()] != 2:
 		_fail("购买的特殊牌改变了公开手牌")
 		return
 	await create_timer(0.42).timeout
@@ -98,95 +98,61 @@ func _run() -> void:
 		_fail("左下角返回按钮未退出商店")
 		return
 	await _capture("table")
-	if not view.status_label.text.is_empty() or view.wheel.countdown_seconds != game.seconds_left():
-		_fail("出牌倒计时应显示在装置里")
+	if view.wheel.countdown_seconds != game.seconds_left() or view.wheel.confirmed_ids.size() != 7:
+		_fail("出牌倒计时或各玩家勾号未同步")
 		return
-	var seconds: int = view.wheel.countdown_seconds
-	if not await _until(func(): return view.wheel.countdown_seconds < seconds, 1.3):
-		_fail("装置里的倒计时没有继续走")
+	if not view.wheel.table_cards.is_empty():
+		_fail("其他玩家确认时应只显示勾号")
 		return
+	game.buy_special_card("super")
 	var own: int = game.local_id()
-	var waiting: Dictionary = view.wheel.table_cards
-	if waiting.size() != 7 or not waiting.values().all(func(cards): return cards[0] == {"face_up": false}):
-		_fail("其他玩家的锁定牌应只有背面")
-		return
 	var hand: Array = game.public.hands[own]
-	var card_id: int = hand[0].id
-	var card_path := "HandCard_%d" % card_id
-	await _click(view.hand_fan.get_node(card_path))
-	if not view.action_overlay.visible:
-		_fail("点击手牌后未弹出出牌菜单")
+	if hand.map(func(card): return card.value) != [1, -1]:
+		_fail("普通牌应为 +1 和 -1")
 		return
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-	await _click(view.action_menu.get_node("Column/Choices/Plus"))
-	if not await _until(func(): return game.phase == "settlement", 1.5):
-		_fail("没有进入结算")
+	await _click(view.hand_fan.get_node("HandCard_%d" % hand[1].id))
+	if game.phase != "round_preview" or view.action_overlay.visible or game.round_preview.actions[0].sign != -1:
+		_fail("点击 -1 未直接出牌或未公开基础位移")
 		return
-	if view.hand_fan.has_node(card_path) or not view.wheel.table_cards.get(own, {}).get(0, {}).get("face_up", false):
-		_fail("打出的牌应离开手牌并正面摆在桌上")
+	var preview_seconds: float = view.presentation_timing.result_seconds(game.round_preview)
+	var first_landing: float = view.wheel.seat_angle(view.wheel.start_index - 1)
+	if not await _until(func(): return (
+		view.wheel.counted_card == Vector2i(own, 0) and view.wheel.center_steps == "-1"
+		and is_equal_approx(view.wheel.needle_angle, first_landing)
+	), preview_seconds):
+		_fail("第一张 -1 未单独高亮、移动一格并更新累计位移")
 		return
-	if not view.status_label.text.is_empty() or view.wheel.countdown_seconds != game.seconds_left() or view.wheel.center_caption != "初始":
-		_fail("轮盘启动前应通过装置显示倒计时和初始指向")
+	if view.wheel.target_index != -1:
+		_fail("逐张结算时提前显示了最终落点")
 		return
-	if view.wheel.table_cards.get(2, {}).get(0, {}) != {"face_up": false}:
-		_fail("结算转动前对手牌面泄露到界面")
+	if not await _until(func(): return game.phase == "super_window" and not view._presenting_result, preview_seconds + 1.0):
+		_fail("停盘后没有打开超级卡窗口")
 		return
-	await create_timer(0.35).timeout
-	await _capture("cards_covered")
-	var before_balance: int = view.coins.amount
-	var before_seats: Dictionary = view._wheel_balances.duplicate()
-	var before_statistics: String = view.stats_totals.text
-	await _click(view.primary_button)
-	if not await _until(func(): return is_equal_approx(view.wheel.view_height, 1.0), 1.5):
-		_fail("转盘结算没有升到正俯视")
+	if view.wheel.center_caption != "基础位移" or not view.primary_button.disabled:
+		_fail("超级卡窗口应展示基础位移并自动结束")
 		return
-	if view.wheel.center_steps != "—" or view.wheel.target_index != -1 or view.wheel.countdown_seconds != -1:
-		_fail("升镜时提前显示最终位移或落点，或残留操作倒计时")
+	var base: int = game.round_preview.delta
+	if not view.super_choice.visible:
+		_fail("超级卡未提供方向选择")
 		return
-	if stop_hold >= 0.1:
-		if not await _until(func(): return view.wheel.center_caption == "停盘", 2.0):
-			_fail("结算转盘没有停稳")
-			return
-		await create_timer(stop_hold * 0.45).timeout
-		if view.wheel.target_index != -1 or view.wheel.center_steps != "—" or view.reward.visible:
-			_fail("停盘等待时提前显示最终结果")
-			return
-	if view.coins.amount != before_balance or view._wheel_balances != before_seats or view.stats_totals.text != before_statistics:
-		_fail("转盘结算期间提前更新筹码或统计")
+	await _click(view.super_choice.minus_button)
+	if game.super_direction != -1:
+		_fail("超级卡反向调整未锁定")
 		return
-	if not await _until(func(): return view.wheel.target_index >= 0, stop_hold + 1.5):
-		_fail("停盘后没有显示落点")
+	var correction_seconds: float = view.presentation_timing.result_seconds({
+		"super_users": [own], "super_choices": {own: -1}
+	}, true)
+	if not await _until(func(): return game.phase == "result" and not view._presenting_result,
+		game.phase_time_left() + correction_seconds + 1.0):
+		_fail("倒计时后未自动结算")
 		return
-	if not is_equal_approx(view.wheel.play_progress, 1.0) or not view.wheel.table_cards.get(2, {}).get(0, {}).get("face_up", false):
-		_fail("对手盖牌没有在转盘开始前翻开")
+	if game.last_result.delta != base - 1 or view.wheel.center_steps != "%+d" % (base - 1):
+		_fail("最终位移未包含超级卡调整")
 		return
-	await _capture("overhead")
-	if not await _until(func(): return is_zero_approx(view.wheel.view_height) and not view._presenting_result, 2.0):
-		_fail("转盘停下后没有回到牌桌")
+	if not game.public.hands[own].is_empty() or game.special_card_count("change") != 2:
+		_fail("应弃置普通牌并保留未使用道具")
 		return
-	if view._wheel_balances != game.public.balances:
-		_fail("回到正视后未显示最终筹码")
-		return
-	if not await _until(func(): return view.round_announcement.visible and view.round_announcement.modulate.a > 0.9, intro_seconds + stop_hold + 5.0):
-		_fail("第二轮开始时没有显示回合提示")
-		return
-	if view.round_announcement.text != "turn 2" or game.phase != "round_intro":
-		_fail("第二轮回合提示没有更新实际回合数")
-		return
-	await _capture("round_two_intro")
-	if not await _until(func(): return game.phase == "choosing" and game.public.round == 2 and view.wheel.view_height > 0.99, intro_seconds + stop_hold + 7.0):
-		_fail("第二轮没有再次升到俯视")
-		return
-	var overhead_extent: Vector2 = view.wheel.table_extent()
-	if not await _until(func(): return game.can_act() and not view._initial_spin, stop_hold + 4.0):
-		_fail("第二轮没有回到正视出牌")
-		return
-	var seated_extent: Vector2 = view.wheel.table_extent()
-	if absf(overhead_extent.y / overhead_extent.x - 1.0) > 0.02 or seated_extent.y / seated_extent.x > 0.40:
-		_fail("正视和俯视的转盘透视没有明显区分")
-		return
-	await _capture("round_two")
+	await _capture("super_result")
 	print("TURN_SKETCH_MATCH_OK")
 	quit()
 

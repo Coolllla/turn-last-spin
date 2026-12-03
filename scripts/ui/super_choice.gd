@@ -24,9 +24,9 @@ func present_choice(base_index: int, base_name: String, entries: Array, can_choo
 	for entry in entries:
 		var who: String = str(entry.get("name", ""))
 		lines.append("✓  %s  已选择" % who if bool(entry.get("confirmed", false)) else "…  %s  等待中" % who)
-	var head := "所有超级卡持有者同时选择；超时视为不动。"
+	var head := "选择 +1 或 −1 会消耗超级卡；选择不动或超时会保留。"
 	if submitted:
-		head = "你已选择 %s，等待其他人…" % _choice_text(chosen)
+		head = "你已选择 %s，倒计时结束后结算。" % _choice_text(chosen)
 	elif not can_choose:
 		head = "等待其他超级卡持有者选择…"
 	status_label.text = head + ("\n\n" + "\n".join(lines) if not lines.is_empty() else "")

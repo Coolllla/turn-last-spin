@@ -15,7 +15,7 @@ static func make_state(player_ids: Array, initial_lives: int = 1, economy: Dicti
 		if mode == Mode.CLASSIC:
 			lives[int(raw_id)] = starting_lives
 	var state: Dictionary = {
-		"mode": mode, "ranking": [],
+		"mode": mode, "ranking": [], "escalating_prices": mode == Mode.GREED,
 		"alive": player_ids.duplicate(),
 		"hands": hands,
 		"lives": lives,
@@ -34,7 +34,7 @@ static func make_state(player_ids: Array, initial_lives: int = 1, economy: Dicti
 		for kind in prices:
 			@warning_ignore("integer_division")
 			prices[kind] = int(prices[kind]) / 2
-		_record_finishers(state)
+		_rank_greed(state)
 	return state
 
 static func add_count(counts: Dictionary, value: int, amount: int = 1) -> void:
@@ -47,12 +47,12 @@ static func begin_round(state: Dictionary, rng: RandomNumberGenerator) -> void:
 		return
 	state["round"] = int(state["round"]) + 1
 	for peer_id in alive:
-		var value: int = rng.randi_range(1, count)
-		var card_id: int = int(state["next_card_id"])
-		state["next_card_id"] = card_id + 1
 		var hand: Array = state["hands"][peer_id]
-		hand.append({"id": card_id, "value": value})
-		add_count(state["issued"], value)
+		for value in [1, -1]:
+			var card_id: int = state["next_card_id"]
+			state["next_card_id"] = card_id + 1
+			hand.append({"id": card_id, "value": value})
+			add_count(state["issued"], value)
 	state["initial_index"] = rng.randi_range(0, count - 1)
 	state["phase"] = "choosing"
 
@@ -63,11 +63,11 @@ static func valid_action(state: Dictionary, peer_id: int, action: Dictionary, pr
 	var kind: String = str(action.get("type", ""))
 	if kind == "pass":
 		return true
-	if kind in ["defense", "change", "super"]:
+	if kind in ["defense", "change"]:
 		var inventory: Dictionary = state.get("special_cards", {}).get(peer_id, private_cards)
 		if int(inventory.get(kind, 0)) < 1:
 			return false
-		if kind != "change":
+		if kind == "defense":
 			return true
 		var value: Variant = action.get("value")
 		var direction: Variant = action.get("sign", 1)
@@ -81,7 +81,7 @@ static func valid_action(state: Dictionary, peer_id: int, action: Dictionary, pr
 	var hand: Array = state["hands"].get(peer_id, [])
 	for card in hand:
 		if int(card["id"]) == wanted_id:
-			return true
+			return sign_value == int(card["value"])
 	return false
 
 static func public_state(state: Dictionary) -> Dictionary:
@@ -99,6 +99,7 @@ static func public_state(state: Dictionary) -> Dictionary:
 		"initial_lives": state["initial_lives"],
 		"hidden_card_counts": Economy.hidden_card_counts(state),
 		"balances": state["balances"].duplicate(),
+		"greed_pool": state["greed_pool"],
 		"round": state["round"],
 		"initial_index": state["initial_index"],
 		"stats": statistics(state),
@@ -139,8 +140,11 @@ static func stats_hold(state: Dictionary) -> bool:
 			return false
 	return true
 
-static func preview_delta(state: Dictionary, actions: Dictionary) -> int:
-	return _movement(_round_actions(state, actions))
+static func preview_result(state: Dictionary, actions: Dictionary) -> Dictionary:
+	var detail := _round_actions(state, actions)
+	var delta := _movement(detail)
+	return {"initial_index": state["initial_index"], "base_delta": delta, "delta": delta,
+		"target_index": posmod(int(state["initial_index"]) + delta, state["alive"].size()), "actions": detail}
 
 static func _movement(detail: Array) -> int:
 	var delta: int = 0
@@ -160,7 +164,7 @@ static func _round_actions(state: Dictionary, actions: Dictionary) -> Array:
 			for card in state["hands"][id]:
 				if int(card["id"]) == card_id:
 					detail.append({"peer_id": id, "type": kind, "card_id": card_id,
-						"value": card["value"], "sign": action["sign"]})
+						"value": absi(int(card["value"])), "sign": action["sign"]})
 					break
 		elif kind == "change":
 			detail.append({"peer_id": id, "type": kind, "value": action["value"], "sign": action.get("sign", 1)})
@@ -176,14 +180,13 @@ static func _consume_played_cards(state: Dictionary, detail: Array) -> void:
 			var hand: Array = state["hands"][id]
 			for index in range(hand.size()):
 				if int(hand[index]["id"]) == int(item["card_id"]):
-					add_count(state["played"], int(item["value"]))
+					add_count(state["played"], int(hand[index]["value"]))
 					hand.remove_at(index)
 					break
-		elif kind in ["defense", "change", "super"]:
+		elif kind in ["defense", "change"]:
 			Economy.consume(state, id, kind)
 
-## 行动阶段像防御/变化卡一样打出超级卡：基础位移只统计普通出牌，超级卡留到停盘后再选择。
-static func prepare_round(state: Dictionary, actions: Dictionary) -> Dictionary:
+static func finish_round(state: Dictionary, actions: Dictionary, super_choices: Dictionary = {}) -> Dictionary:
 	var alive: Array = state["alive"]
 	var count: int = alive.size()
 	if count < 2:
@@ -191,48 +194,24 @@ static func prepare_round(state: Dictionary, actions: Dictionary) -> Dictionary:
 	var detail: Array = _round_actions(state, actions)
 	if detail.is_empty():
 		return {"ok": false, "error": "行动或特殊牌无效"}
-	var used_super: Dictionary = {}
+
+	var card_players: Dictionary = {}
+	var defenders: Dictionary = {}
 	for item in detail:
-		if str(item["type"]) == "super":
-			used_super[int(item["peer_id"])] = true
-
-	var base_delta: int = _movement(detail)
+		if item["type"] == "defense":
+			defenders[item["peer_id"]] = true
+		elif item["type"] != "pass":
+			card_players[item["peer_id"]] = true
+	var base_delta := _movement(detail)
+	var delta := base_delta
+	for id in super_choices:
+		var direction: Variant = super_choices[id]
+		if not direction is int or direction not in [-1, 1] or not alive.has(id) or not Economy.owns(state, id, "super"):
+			return {"ok": false, "error": "超级卡无效"}
+		delta += direction
+		if not defenders.has(id):
+			card_players[id] = true
 	var initial_index: int = int(state["initial_index"])
-	var super_users: Array = used_super.keys()
-	_consume_played_cards(state, detail)
-	return {
-		"ok": true, "round": state["round"], "count": count,
-		"initial_index": initial_index,
-		"base_delta": base_delta,
-		"base_target_index": posmod(initial_index + base_delta, count),
-		"super_users": super_users, "super_count": super_users.size(),
-		"actions": detail, "public": public_state(state),
-		"stats_valid": stats_hold(state)
-	}
-
-## 指针停稳后由每张超级卡各选 +1/-1/0，所有位移在基础落点上一并生效。
-static func resolve_round(state: Dictionary, prepared: Dictionary, choices: Dictionary = {}) -> Dictionary:
-	if not prepared.get("ok", false):
-		return prepared
-	var alive: Array = state["alive"]
-	var count: int = alive.size()
-	if count < 2 or count != int(prepared.get("count", count)):
-		return {"ok": false, "error": "人数变化，无法结算"}
-	var initial_index: int = int(prepared["initial_index"])
-	var base_delta: int = int(prepared["base_delta"])
-	var base_target: int = int(prepared["base_target_index"])
-	var detail: Array = prepared["actions"]
-	var super_users: Array = prepared["super_users"]
-	var shift: int = 0
-	var super_choices: Dictionary = {}
-	for id in super_users:
-		var choice: int = int(choices.get(id, 0))
-		if choice not in [-1, 0, 1]:
-			return {"ok": false, "error": "超级卡选择无效"}
-		super_choices[id] = choice
-		shift += choice
-
-	var delta: int = base_delta + shift
 	var target_index: int = posmod(initial_index + delta, count)
 	var hit_peer: int = int(alive[target_index])
 	var greed: bool = state["mode"] == Mode.GREED
@@ -247,17 +226,20 @@ static func resolve_round(state: Dictionary, prepared: Dictionary, choices: Dict
 		if remaining_lives == 0:
 			eliminated = hit_peer
 
-	var card_players: Dictionary = {}
-	for item in detail:
-		if item["type"] != "pass":
-			card_players[item["peer_id"]] = true
+	_consume_played_cards(state, detail)
+	for id in super_choices:
+		Economy.consume(state, id, "super")
+	for id in alive:
+		_discard_hand(state, id)
 	var reward_steps: int = Economy.rotation_steps(delta, count)
 	var reward: int = 0
 	var winner: int = 0
+	var payouts: Dictionary = {}
 	if greed:
-		if not defended:
-			reward = Economy.pay_round(state, card_players, hit_peer, reward_steps, true)
-		_record_finishers(state)
+		payouts = Economy.pay_greed_round(state, card_players, defenders, hit_peer, reward_steps)
+		for payout in payouts.values():
+			reward = maxi(reward, payout["play"])
+		_rank_greed(state)
 		if alive.is_empty():
 			winner = state["ranking"][0]
 	else:
@@ -270,42 +252,35 @@ static func resolve_round(state: Dictionary, prepared: Dictionary, choices: Dict
 	return {
 		"ok": true, "round": state["round"], "initial_index": initial_index,
 		"target_index": target_index, "delta": delta,
-		"base_delta": base_delta, "base_target_index": base_target,
-		"super_shift": shift, "super_count": super_users.size(), "super_users": super_users.duplicate(),
-		"super_choices": super_choices,
 		"hit_peer": hit_peer, "remaining_lives": remaining_lives, "defended": defended,
-		"eliminated": eliminated,
-		"reward_steps": reward_steps, "play_reward": reward,
+		"eliminated": eliminated, "base_delta": base_delta, "super_choices": super_choices.duplicate(),
+		"super_count": super_choices.size(), "super_users": super_choices.keys(),
+		"reward_steps": reward_steps, "play_reward": reward, "greed_payouts": payouts,
 		"winner": winner,
 		"actions": detail, "public": public_state(state),
 		"stats_valid": stats_hold(state)
 	}
 
-## 兼容单步调用的旧入口：默认超级卡选择“不动”。
-static func finish_round(state: Dictionary, actions: Dictionary, super_choices: Dictionary = {}) -> Dictionary:
-	var prepared: Dictionary = prepare_round(state, actions)
-	if not prepared.get("ok", false):
-		return prepared
-	return resolve_round(state, prepared, super_choices)
-
-static func _remove_seat(state: Dictionary, id: int) -> void:
+static func _discard_hand(state: Dictionary, id: int) -> void:
 	for card in state["hands"][id]:
 		add_count(state["discarded"], int(card["value"]))
 	state["hands"][id].clear()
+
+static func _remove_seat(state: Dictionary, id: int) -> void:
 	state["special_cards"].erase(id)
 	state["alive"].erase(id)
 
-static func _record_finishers(state: Dictionary) -> void:
+static func _rank_greed(state: Dictionary) -> void:
 	var alive: Array = state["alive"]
-	var ranking: Array = state["ranking"]
-	# 同轮达标按原座次登记，所有人的收益均已结算。
-	for id in alive.duplicate():
-		if state["balances"][id] >= COIN_GOAL:
-			ranking.append(id)
-			_remove_seat(state, id)
-	if alive.size() == 1:
-		var last: int = alive[0]
-		ranking.append(last)
-		_remove_seat(state, last)
-	if alive.is_empty():
-		state["phase"] = "ended"
+	var balances: Dictionary = state["balances"]
+	if not alive.any(func(id): return balances[id] >= COIN_GOAL):
+		return
+	var ranking := alive.duplicate()
+	ranking.sort_custom(func(a, b):
+		if balances[a] == balances[b]:
+			return alive.find(a) < alive.find(b)
+		return balances[a] > balances[b])
+	state["ranking"] = ranking
+	for id in ranking:
+		_remove_seat(state, id)
+	state["phase"] = "ended"

@@ -21,7 +21,6 @@ func _run() -> void:
 	for turn in range(3):
 		Rules.begin_round(state, rng)
 		state["initial_index"] = 0
-		var before: int = state["hands"][1].size()
 		var result: Dictionary = Rules.finish_round(state, {})
 		ok = _check(bool(result.get("ok", false)), "PASS round must resolve") and ok
 		ok = _check(int(result.get("hit_peer", 0)) == 1, "target is player 1") and ok
@@ -30,13 +29,13 @@ func _run() -> void:
 		if turn < 2:
 			ok = _check(int(result["eliminated"]) == 0, "no elimination while lives remain") and ok
 			ok = _check(state["alive"].size() == 2, "wheel unchanged before death") and ok
-			ok = _check(state["hands"][1].size() == before, "hand retained after nonfatal hit") and ok
+			ok = _check(state["hands"][1].is_empty(), "normal cards discarded after nonfatal hit") and ok
 		else:
 			ok = _check(int(result["eliminated"]) == 1, "zero lives eliminates player 1") and ok
 			ok = _check(int(result["winner"]) == 2, "player 2 wins") and ok
 	var stats: Dictionary = Rules.statistics(state)
-	ok = _check(int(stats["issued"]) == 6, "2 players x 3 rounds = 6 dealt") and ok
-	ok = _check(int(stats["discarded"]) == 3 and int(stats["held"]) == 3, "dead player discarded; winner kept cards") and ok
+	ok = _check(int(stats["issued"]) == 12, "2 cards × 2 players × 3 rounds = 12 dealt") and ok
+	ok = _check(int(stats["discarded"]) == 12 and int(stats["held"]) == 0, "all ordinary cards discarded") and ok
 	ok = _check(int(Rules.make_state([1, 2], 99)["initial_lives"]) == 5, "initial lives clamp to 5") and ok
 	ok = _check(int(Rules.make_state([1, 2], -3)["initial_lives"]) == 1, "initial lives clamp to 1") and ok
 	var ids: Array = []
@@ -52,9 +51,9 @@ func _run() -> void:
 		rounds += 1
 	ok = _check(rounds == 55, "12 players x 5 hits on earliest surviving player = 55 rounds") and ok
 	ok = _check(long_game["alive"].size() == 1, "12-player game ends with a winner") and ok
-	ok = _check(int(Rules.statistics(long_game)["issued"]) == 385, "55 rounds, total 385 dealt") and ok
+	ok = _check(int(Rules.statistics(long_game)["issued"]) == 770, "55 rounds, total 770 dealt") and ok
 	if ok:
-		print("TURN_LIVES_OK two_players=3_rounds twelve_players=55_rounds issued=385")
+		print("TURN_LIVES_OK two_players=3_rounds twelve_players=55_rounds issued=770")
 		quit(0)
 	else:
 		quit(2)

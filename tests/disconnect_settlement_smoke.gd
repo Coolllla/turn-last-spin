@@ -18,6 +18,8 @@ func _run() -> void:
 		return
 	if not await _online_timeout_auto_passes():
 		return
+	if not await _super_window_resolves_automatically():
+		return
 	print("TURN_DISCONNECT_SETTLEMENT_OK")
 	quit()
 
@@ -64,15 +66,11 @@ func _locked_action_survives_disconnect() -> bool:
 	session.player_disconnected(2)
 	session.submit_commit(1, _pass_payload(101, 1))
 	session.submit_commit(3, _pass_payload(101, 3))
-	if session._state["phase"] != "settlement" or Rules.preview_delta(session._state, session._actions) != 1:
-		return _fail("B 掉线后行动未进入结算")
-	session.submit_settlement(1, {"match_id": 101, "round": 1, "use_super": false})
-	session.submit_settlement(3, {"match_id": 101, "round": 1, "use_super": false})
 	if _aborted or not _result.get("stats_valid", false) or int(_result.get("delta", 0)) != 1:
 		return _fail("已锁定玩家掉线导致结算中止或数值错误")
 	if int(_result.get("hit_peer", 0)) != 2 or int(_result.get("remaining_lives", 0)) != 4:
 		return _fail("B 的 +1 未按预期扣除目标生命")
-	if not await _until(func(): return session._state["phase"] == "choosing" and session._state["round"] == 2, 5.0):
+	if not await _until(func(): return session._state["phase"] == "choosing" and session._state["round"] == 2, 10.0):
 		return _fail("其他玩家未能继续下一轮")
 	session.queue_free()
 	return true
@@ -84,10 +82,8 @@ func _uncommitted_player_auto_passes() -> bool:
 	session.player_disconnected(2)
 	session.submit_commit(1, _pass_payload(102, 1))
 	session.submit_commit(3, _pass_payload(102, 3))
-	if session._state["phase"] != "settlement" or session._actions.get(2, {}).get("type") != "pass":
+	if not _result.get("actions", []).any(func(action): return action.peer_id == 2 and action.type == "pass"):
 		return _fail("未提交的掉线玩家未自动 PASS")
-	session.submit_settlement(1, {"match_id": 102, "round": 1, "use_super": false})
-	session.submit_settlement(3, {"match_id": 102, "round": 1, "use_super": false})
 	if _aborted or not _result.get("stats_valid", false) or int(_result.get("delta", -1)) != 0:
 		return _fail("自动 PASS 结算失败")
 	session.queue_free()
@@ -100,12 +96,40 @@ func _online_timeout_auto_passes() -> bool:
 	session.submit_commit(2, _pass_payload(103, 2))
 	# 模拟 15 秒倒计时结束：未提交的在线玩家也必须进入结算，而非卡在 choosing。
 	session._on_timer()
-	if session._state["phase"] != "settlement" or session._actions.get(1, {}).get("type") != "pass" or session._actions.get(3, {}).get("type") != "pass":
+	if _result.get("actions", []).size() != 3 or not _result.actions.all(func(action): return action.type == "pass"):
 		return _fail("在线玩家超时未自动 PASS")
-	for id in [1, 2, 3]:
-		session.submit_settlement(id, {"match_id": 103, "round": 1, "use_super": false})
 	if _aborted or not _result.get("stats_valid", false):
 		return _fail("在线玩家超时后结算失败")
+	session.queue_free()
+	return true
+
+func _super_window_resolves_automatically() -> bool:
+	var session := _new_match(104)
+	if not await _until(func(): return session._state["phase"] == "choosing", 3.0):
+		return _fail("超级卡测试未开始")
+	session._state["special_cards"][2] = {"super": 1}
+	session._state["special_cards"][3] = {"super": 1}
+	session._state["initial_index"] = 0
+	session._state["economy"]["super_window_seconds"] = 1.5
+	for id in [1, 2, 3]:
+		session.submit_commit(id, _pass_payload(104, id))
+	if session._state["phase"] != "round_preview" or session.snapshot_for(1).preview.delta != 0 or not _result.is_empty():
+		return _fail("超级卡窗口前未公开基础位移")
+	session.submit_super(2, {"match_id": 104, "round": 1, "direction": -1})
+	if not await _until(func(): return session._state["phase"] == "super_window", 4.0):
+		return _fail("未打开超级卡窗口")
+	if session.snapshot_for(2).super_direction != 0 or session.snapshot_for(2).remaining_ms < 1300:
+		return _fail("提前提交被接受或窗口未使用配置时长")
+	session.submit_super(1, {"match_id": 104, "round": 1, "direction": 1})
+	session.submit_super(2, {"match_id": 104, "round": 1, "direction": -1})
+	session.submit_super(2, {"match_id": 104, "round": 1, "direction": 1})
+	session.player_disconnected(2)
+	if not _result.is_empty() or session.snapshot_for(2).super_direction != -1 or session.snapshot_for(1).super_direction != 0:
+		return _fail("超级卡重复提交或无卡提交校验失败")
+	if not await _until(func(): return not _result.is_empty(), 2.5):
+		return _fail("窗口未自动结算")
+	if _result.delta != -1 or _result.hit_peer != 3 or _result.super_choices != {2: -1} or session._state["special_cards"][3].super != 1:
+		return _fail("超级卡调整或未使用库存错误")
 	session.queue_free()
 	return true
 

@@ -51,7 +51,6 @@ func _run() -> void:
 		_fail("对局价格/初始背包错误")
 		return
 	var last_submitted_round := -1
-	var last_settlement_round := -1
 	var requested_rounds := int(_option("turn-rounds", "0"))
 	var test_special := "--turn-test-special" in OS.get_cmdline_user_args()
 	var tested_special := false
@@ -74,13 +73,8 @@ func _run() -> void:
 						tested_special = true
 					else:
 						var hand: Array = _game.public["hands"][_game.local_id()]
-						action = {"type": "play", "card_id": int(hand[0]["id"]), "sign": -1}
+						action = {"type": "play", "card_id": int(hand[1]["id"]), "sign": -1}
 				_game.submit_action(action)
-		if _game.phase == "settlement" and _game.can_settle():
-			var round_number: int = int(_game.public["round"])
-			if round_number != last_settlement_round:
-				last_settlement_round = round_number
-				_game.submit_settlement(false)
 		await process_frame
 	if requested_rounds > 0:
 		if int(_game.last_result.get("round", 0)) < requested_rounds or not _game.last_result.get("stats_valid", false):

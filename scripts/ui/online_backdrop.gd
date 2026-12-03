@@ -108,6 +108,8 @@ func _draw_edge_slash(origin: Vector2, extent: Vector2, t: float) -> void:
 	var dir: Vector2 = (p_end - p_start).normalized()
 	var nrm: Vector2 = dir.orthogonal()
 	var fade: float = sin(t * PI)
+	if a.distance_squared_to(b) < 1.0 or fade < 0.05:
+		return
 
 	# 凌厉的朱红斜带
 	var w_head: float = 11.0 * fade

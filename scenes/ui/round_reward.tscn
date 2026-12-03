@@ -46,6 +46,7 @@ padding_v = 18
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 12
+alignment = 1
 
 [node name="Title" type="Label" parent="Panel/VBox"]
 layout_mode = 2
@@ -91,6 +92,28 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
 alignment = 1
+
+[node name="Base" type="VBoxContainer" parent="Panel/VBox/Receipt"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Panel/VBox/Receipt/Base"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 12
+text = "避险收入"
+horizontal_alignment = 1
+
+[node name="Reel" type="Control" parent="Panel/VBox/Receipt/Base"]
+custom_minimum_size = Vector2(102, 42)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2")
+number_size = 22
+preview_text = "+25r"
 
 [node name="Share" type="VBoxContainer" parent="Panel/VBox/Receipt"]
 layout_mode = 2

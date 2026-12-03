@@ -18,9 +18,9 @@ var _fixed_value: int = 1
 func _ready() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
-func set_card_value(value: int) -> void:
-	_fixed_value = value
-	_set_mode("出牌  %d" % value, false, false)
+func set_super_card() -> void:
+	_fixed_value = 1
+	_set_mode("♦  超级卡", false, false)
 	_update_directions()
 
 func set_change_range(maximum: int) -> void:

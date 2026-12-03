@@ -30,6 +30,7 @@ func _run() -> void:
 	session._state["balances"][1] = 1000
 	session._state["balances"][2] = 1000
 	session._state["balances"][3] = 1000
+	session.purchase(1, {"match_id": MATCH_ID, "kind": "super"})
 	session.purchase(2, {"match_id": MATCH_ID, "kind": "super"})
 	session.purchase(3, {"match_id": MATCH_ID, "kind": "super"})
 	if not Rules.Economy.owns(session._state, 2, "super") or not Rules.Economy.owns(session._state, 3, "super"):
@@ -44,48 +45,41 @@ func _run() -> void:
 	var play := {"type": "play", "card_id": int(hand[0]["id"]), "sign": 1}
 	session._state["initial_index"] = 0
 	session.submit_commit(1, _commit_payload(1, play))
-	session.submit_commit(2, _commit_payload(2, {"type": "super"}))
-	session.submit_commit(3, _commit_payload(3, {"type": "super"}))
-	if session._state["phase"] != "settlement":
-		_fail("未进入确认阶段")
-		return
-
-	session.submit_settlement(1, {"match_id": MATCH_ID, "round": 1})
-	session.submit_settlement(2, {"match_id": MATCH_ID, "round": 1})
-	session.submit_settlement(3, {"match_id": MATCH_ID, "round": 1})
-	if _aborted or session._state["phase"] != "result":
+	session.submit_commit(2, _commit_payload(2, {"type": "pass"}))
+	session.submit_commit(3, _commit_payload(3, {"type": "pass"}))
+	if _aborted or session._state["phase"] != "round_preview":
 		_fail("超级卡未进入独立结算前的待定结果")
 		return
-	if not bool(_last_result().get("pending_super", false)) or int(_last_result().get("delta", -99)) != 1:
+	var preview := _event("round_preview")
+	if preview.is_empty() or int(preview["payload"]["preview"]["delta"]) != 1 or not _results.is_empty():
 		_fail("基础位移未先结算")
-		return
-	if int(_last_result().get("super_shift", 0)) != 0:
-		_fail("基础位移阶段不应包含超级卡位移")
 		return
 
 	session._on_timer()
-	if session._state["phase"] != "super":
+	if session._state["phase"] != "super_window":
 		_fail("未进入超级卡独立阶段")
 		return
-	var started := _event("super_started")
-	if started.is_empty() or started["payload"].get("ids", []) != [2, 3]:
-		_fail("超级卡持有者未同时进入问询")
+	var started := _event("super_window")
+	if started.is_empty() or started["payload"].has("ids"):
+		_fail("超级卡窗口未开启或提前公开了持有者")
 		return
 
-	session.submit_super_choice(2, {"match_id": MATCH_ID, "round": 1, "choice": 1})
-	if not _aborted and session._state["phase"] != "super":
-		_fail("只提交一人时不应提前结算")
+	session.submit_super(1, {"match_id": MATCH_ID, "round": 1, "direction": 0})
+	session.submit_super(2, {"match_id": MATCH_ID, "round": 1, "direction": 1})
+	session.submit_super(3, {"match_id": MATCH_ID, "round": 1, "direction": -1})
+	if _aborted or session._state["phase"] != "super_window":
+		_fail("提交后不应提前结算")
 		return
-	if _event("super_confirmed").is_empty():
-		_fail("缺少超级卡确认回执")
+	if not session.snapshot_for(1).get("super_submitted", false):
+		_fail("重连快照没有保留跳过决定")
 		return
-	session.submit_super_choice(3, {"match_id": MATCH_ID, "round": 1, "choice": -1})
+	session._on_timer()
 
 	var final := _last_result()
-	if _aborted or not final.get("super_settled", false) or not final.get("stats_valid", false):
+	if _aborted or not final.get("stats_valid", false):
 		_fail("超级卡结算失败")
 		return
-	if int(final.get("delta", 0)) != 1 or int(final.get("super_shift", 0)) != 0:
+	if int(final.get("delta", 0)) != 1 or final.get("super_choices", {}) != {2: 1, 3: -1}:
 		_fail("多名超级卡持有者的选择未同时生效")
 		return
 	if int(final.get("hit_peer", 0)) != 2 or int(final.get("remaining_lives", 0)) != 4:
@@ -95,8 +89,8 @@ func _run() -> void:
 		_fail("超级卡使用者记录缺失")
 		return
 	var wallet: Dictionary = Rules.Economy.wallet(session._state, 2)
-	if int(wallet.get("cards", {}).get("super", -1)) != 0:
-		_fail("超级卡未消耗")
+	if int(wallet.get("cards", {}).get("super", -1)) != 0 or not Rules.Economy.owns(session._state, 1, "super"):
+		_fail("移动应消耗超级卡，选择不动应保留")
 		return
 
 	session.queue_free()

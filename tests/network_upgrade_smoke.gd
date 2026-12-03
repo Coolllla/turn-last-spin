@@ -41,10 +41,6 @@ func _run_owner() -> void:
 		_fail("房主尚未提交却无法操作")
 		return
 	_game.submit_action({"type": "pass"})
-	if not await _until(func(): return _game.phase == "settlement", 8.0):
-		_fail("重连之后未正确进入结算阶段")
-		return
-	_game.submit_settlement(false)
 	if not await _until(func(): return _game.phase == "ended", 9.0):
 		_fail("结算后未结束")
 		return
@@ -100,10 +96,6 @@ func _run_guest(code: String) -> void:
 		_fail("重连后经济快照缺失")
 		return
 	print("TURN_UPGRADE_RESUME_OK player=%d round=%d locked=true" % [player_id, _game.public["round"]])
-	if not await _until(func(): return _game.phase == "settlement", 9.0):
-		_fail("恢复后未进入结算阶段")
-		return
-	_game.submit_settlement(false)
 	if not await _until(func(): return _game.phase == "ended", 9.0):
 		_fail("恢复后未完成对局")
 		return

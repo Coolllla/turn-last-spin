@@ -24,38 +24,37 @@ func _run() -> void:
 		ok = _check(state["alive"].size() == current_n, "alive before resolve") and ok
 		for p in state["alive"]:
 			var hand: Array = state["hands"][p]
-			ok = _check(hand.size() >= 1, "everyone got a card") and ok
-			var fresh: Dictionary = hand[hand.size() - 1]
-			ok = _check(int(fresh["value"]) >= 1 and int(fresh["value"]) <= current_n, "card numeric range") and ok
+			ok = _check(hand.map(func(card): return card["value"]) == [1, -1], "fresh signed pair") and ok
 		var outcome: Dictionary = Rules.finish_round(state, {})
 		ok = _check(bool(outcome.get("ok", false)), "PASS round resolves") and ok
 		ok = _check(int(outcome.get("delta", 123)) == 0, "PASS movement zero") and ok
 		ok = _check(bool(outcome.get("stats_valid", false)), "card conservation") and ok
 	ok = _check(state["alive"].size() == 1, "one survivor") and ok
 	var totals: Dictionary = Rules.statistics(state)
-	ok = _check(int(totals["issued"]) == 77, "12 players total 77 issued cards") and ok
+	ok = _check(int(totals["issued"]) == 154, "12 players total 154 issued cards") and ok
 	ok = _check(int(totals["played"]) == 0, "all PASS no played cards") and ok
-	# 独立验证相同数字卡牌、负位移与本轮打出后被淘汰。
+	# 负牌只能向后移动，剩下的普通牌全部弃置。
 	var state2: Dictionary = Rules.make_state([1, 2, 3])
 	state2["round"] = 1
-	state2["initial_index"] = 0
-	state2["hands"][1] = [{"id": 11, "value": 3}, {"id": 12, "value": 3}]
+	state2["initial_index"] = 1
+	state2["hands"][1] = [{"id": 11, "value": 1}, {"id": 12, "value": -1}]
 	state2["hands"][2] = [{"id": 21, "value": 1}]
-	state2["hands"][3] = [{"id": 31, "value": 2}]
-	state2["issued"] = {3: 2, 1: 1, 2: 1}
+	state2["hands"][3] = [{"id": 31, "value": -1}]
+	state2["issued"] = {1: 2, -1: 2}
+	ok = _check(not Rules.valid_action(state2, 1, {"type":"play", "card_id":12, "sign":1}), "wrong sign rejected") and ok
 	var r: Dictionary = Rules.finish_round(state2, {
 		1: {"type": "play", "card_id": 12, "sign": -1},
 		2: {"type": "pass"},
 		3: {"type": "pass"}
 	})
 	ok = _check(bool(r.get("ok", false)), "one card played") and ok
-	ok = _check(int(r["delta"]) == -3 and int(r["target_index"]) == 0, "negative and wrap") and ok
+	ok = _check(int(r["delta"]) == -1 and int(r["target_index"]) == 0, "negative and wrap") and ok
 	ok = _check(int(r["eliminated"]) == 1, "played player eliminated") and ok
-	ok = _check(int(state2["played"].get(3, 0)) == 1, "one 3 consumed") and ok
-	ok = _check(int(state2["discarded"].get(3, 0)) == 1, "other 3 discarded") and ok
+	ok = _check(int(state2["played"].get(-1, 0)) == 1, "one negative card played") and ok
+	ok = _check(int(Rules.statistics(state2)["discarded"]) == 3, "all unused cards discarded") and ok
 	ok = _check(bool(r["stats_valid"]), "statistics preserved") and ok
 	if ok:
-		print("TURN_RULES_OK rounds=11 issued=77 repeated_values=pass negative=pass")
+		print("TURN_RULES_OK rounds=11 issued=154 fixed_pair=pass negative=pass")
 		quit(0)
 	else:
 		quit(2)
