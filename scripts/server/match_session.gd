@@ -183,16 +183,21 @@ func _begin_round() -> void:
 		for id in _state["alive"]:
 			if id == _local_player_id:
 				continue
-			var action: Dictionary = {"type": "pass"}
-			if _state["mode"] == Rules.Mode.GREED:
-				var hand: Array = _state["hands"][id]
-				action = {"type": "play", "card_id": hand.back()["id"], "sign": 1 if _rng.randi_range(0, 1) == 1 else -1}
-			_actions[id] = action
+			_actions[id] = _bot_action(id)
 		_publish_commit_count(_actions.keys())
 		if not _state["alive"].has(_local_player_id):
 			_begin_settlement()
 	else:
 		_finish_if_ready()
+
+## 本地人机与贪婪模式一致：出手中最后一张牌并随机选择加/减方向。
+## 经典模式此前固定空过，导致人机从不参与指针位移。
+func _bot_action(player_id: int) -> Dictionary:
+	var hand: Array = _state["hands"].get(player_id, [])
+	if hand.is_empty():
+		return {"type": "pass"}
+	return {"type": "play", "card_id": int(hand.back()["id"]),
+		"sign": 1 if _rng.randi_range(0, 1) == 1 else -1}
 
 func _publish_commit_count(ids: Array) -> void:
 	room_update.emit("commit_count", {"match_id": _match_id, "round": _state["round"],

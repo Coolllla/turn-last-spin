@@ -50,6 +50,10 @@ func _run() -> void:
 	if game.last_result.get("winner", 0) == 0 or not game.last_result.get("stats_valid", false):
 		_fail("本地经典模式结果异常")
 		return
+	for action in game.last_result.get("actions", []):
+		if int(action["peer_id"]) != game.local_id() and str(action["type"]) != "play":
+			_fail("本地经典模式人机未出牌")
+			return
 	print("TURN_LOCAL_CLASSIC_OK winner=%d" % game.last_result["winner"])
 	quit()
 
