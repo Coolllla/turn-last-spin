@@ -13,6 +13,11 @@ const FACE_PAPER := Color("ece6d7")
 
 @export var table_illustration: Texture2D
 
+var visible_bounds := Rect2():
+	set(value):
+		visible_bounds = value
+		queue_redraw()
+
 var layout_mix := 0.0:
 	set(value):
 		layout_mix = value
@@ -149,23 +154,42 @@ func draw_face(canvas: CanvasItem, pose: Transform2D, angle: float = INF) -> voi
 
 func _draw_ink_field() -> void:
 	var push := 96.0 * _sweep
+	var bounds := visible_bounds if visible_bounds.has_area() else Rect2(Vector2.ZERO, size)
+	if not bounds.has_area() or size.y <= 0.0:
+		return
+	var left := bounds.position.x
+	var right := bounds.end.x
+	var top := bounds.position.y
+	var bottom := bounds.end.y
+	var top_ratio := top / size.y
+	var bottom_ratio := bottom / size.y
+	var red_diagonal := (820.0 - 318.0) / (1280.0 - 636.0)
+	var red_left_top := lerpf(848.0, 544.0, top_ratio) - push
+	var red_left_bottom := lerpf(848.0, 544.0, bottom_ratio) - push
+	var red_right_top := clampf(1280.0 - (top - 318.0) / red_diagonal, red_left_top + 4.0, right)
+	var red_right_bottom := clampf(1280.0 - (bottom - 318.0) / red_diagonal, red_left_bottom + 4.0, right)
+	var red_corner_y := 318.0 - (right - 1280.0) * red_diagonal
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(729 - push, 0), Vector2(1280, 0), Vector2(1280, 820), Vector2(494 - push, 820),
+		Vector2(lerpf(729.0, 494.0, top_ratio) - push, top), Vector2(right, top),
+		Vector2(right, bottom), Vector2(lerpf(729.0, 494.0, bottom_ratio) - push, bottom),
 	]), Color(Ink.INK, 1.0 - layout_mix))
+	var red_band := PackedVector2Array([Vector2(red_left_top, top), Vector2(red_right_top, top)])
+	if red_corner_y > top and red_corner_y < bottom:
+		red_band.append(Vector2(right, red_corner_y))
+	red_band.append(Vector2(red_right_bottom, bottom))
+	red_band.append(Vector2(red_left_bottom, bottom))
+	draw_colored_polygon(red_band, Color(Ink.CRIMSON, 1.0 - layout_mix))
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(848 - push, 0), Vector2(1280, 0), Vector2(1280, 318), Vector2(636, 820), Vector2(544 - push, 820),
-	]), Color(Ink.CRIMSON, 1.0 - layout_mix))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, lerpf(325.0, 334.0, layout_mix) - push * 0.55),
-		Vector2(750, 211 + push).lerp(Vector2(1280, 422 - push * 0.35), layout_mix),
-		Vector2(705, 608 + push).lerp(Vector2(1280, 620 - push * 0.35), layout_mix),
-		Vector2(0, lerpf(668.0, 530.0, layout_mix) - push * 0.45),
+		Vector2(left, lerpf(325.0, 334.0, layout_mix) - push * 0.55),
+		Vector2(750, 211 + push).lerp(Vector2(right, 422 - push * 0.35), layout_mix),
+		Vector2(705, 608 + push).lerp(Vector2(right, 620 - push * 0.35), layout_mix),
+		Vector2(left, lerpf(668.0, 530.0, layout_mix) - push * 0.45),
 	]), Ink.INK)
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, lerpf(674.0, 536.0, layout_mix) - push * 0.45),
-		Vector2(723, 609 + push).lerp(Vector2(1280, 626 - push * 0.35), layout_mix),
-		Vector2(693, 631 + push).lerp(Vector2(1280, 645 - push * 0.35), layout_mix),
-		Vector2(0, lerpf(687.0, 549.0, layout_mix) - push * 0.45),
+		Vector2(left, lerpf(674.0, 536.0, layout_mix) - push * 0.45),
+		Vector2(723, 609 + push).lerp(Vector2(right, 626 - push * 0.35), layout_mix),
+		Vector2(693, 631 + push).lerp(Vector2(right, 645 - push * 0.35), layout_mix),
+		Vector2(left, lerpf(687.0, 549.0, layout_mix) - push * 0.45),
 	]), Ink.CRIMSON)
 	for i in range(25):
 		var start := Vector2(18.0 + i * 20.0, lerpf(653.0 - i * 1.72, 516.0 + i * 1.38, layout_mix) - push * 0.42)

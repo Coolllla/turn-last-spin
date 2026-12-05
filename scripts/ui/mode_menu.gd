@@ -79,8 +79,17 @@ func _ready() -> void:
 
 func _fit_stage() -> void:
 	var fit := minf(size.x / _stage.size.x, size.y / _stage.size.y)
+	if fit <= 0.0:
+		return
+	var centered := (size - _stage.size * fit) * 0.5
+	var right_edge := (size.x - centered.x) / fit
+	# Keep a slice of the title dial beyond the right edge on ultrawide screens.
+	var title_crop := _stage.size.x * ModeDial.TITLE_HUB.x + ModeDial.RIM - 32.0
+	var shift := maxf(0.0, right_edge - title_crop) * fit * (1.0 - _split_layout)
 	_stage.scale = Vector2.ONE * fit
-	_stage.position = (size - _stage.size * fit) * 0.5
+	_stage.position = centered + Vector2(shift, 0.0)
+	_dial.visible_bounds = Rect2(-_stage.position / fit, size / fit)
+	_carry.queue_redraw()
 
 func _focus_default() -> void:
 	if is_visible_in_tree() and not _switching:
@@ -132,6 +141,7 @@ func _prepare_layout() -> void:
 		_split_rects.append(Rect2(socket - item.socket_position(bounds), bounds))
 
 func _apply_layout(value: float) -> void:
+	_fit_stage()
 	_dial.layout_mix = value
 	_options.modulate.a = 1.0 - smoothstep(0.42, 1.0, value)
 	_local_modes.modulate.a = lerpf(0.82, 1.0, value)

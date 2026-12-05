@@ -36,6 +36,7 @@ subpixel_positioning = 0
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_t3img"]
 
 [node name="ModeMenu" type="Control" unique_id=596854765]
+clip_contents = true
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -47,7 +48,6 @@ theme = ExtResource("1_theme")
 script = ExtResource("2_menu")
 
 [node name="Stage" type="Control" parent="." unique_id=1737120763]
-clip_contents = true
 anchors_preset = 0
 offset_right = 1280.0
 offset_bottom = 820.0

@@ -1,6 +1,7 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3 uid="uid://dfv5agiuxqj4i"]
 
-[ext_resource type="Script" path="res://scripts/core/economy_settings.gd" id="1"]
+[ext_resource type="Script" uid="uid://cqrc0bp7kkcn1" path="res://scripts/core/economy_settings.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
+settlement_seconds = 5.0
