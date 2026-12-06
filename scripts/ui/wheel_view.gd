@@ -210,6 +210,9 @@ func _draw() -> void:
 	# 5. 所有席位的高可读直立明牌档案卡（自动防重叠，清晰易读）
 	_draw_seat_plates(center, radius)
 
+	# 5.5 已确认行动的玩家在小人旁边打勾（置于档案卡之上避免遮挡）
+	_draw_confirmation_checks(center, radius)
+
 	# 6. 发牌飞行演出
 	_draw_deal_flights(center, radius)
 
@@ -328,11 +331,36 @@ func _draw_bureaucrats_ring(center: Vector2, radius: float) -> void:
 		if is_hit and not hit_defended and center_caption != "基础位移":
 			shake = dir.orthogonal() * (sin(float(_boil_frame) * 2.1 + float(id)) * 2.5)
 		_draw_topdown_bureaucrat(rim_pos + shake, angle, figure_scale, id, alive, is_local, is_hit)
-		if id in confirmed_ids:
-			var badge := rim_pos + dir * 38.0 * figure_scale
-			draw_circle(badge, 10.0, Ink.PAPER_CARD)
-			draw_arc(badge, 10.0, 0.0, TAU, 24, Ink.INK, 1.4, true)
-			draw_polyline(PackedVector2Array([badge + Vector2(-4, 0), badge + Vector2(-1, 3), badge + Vector2(5, -4)]), Ink.CRIMSON, 2.1, true)
+
+func _draw_confirmation_checks(center: Vector2, radius: float) -> void:
+	if confirmed_ids.is_empty():
+		return
+	var count := seats.size()
+	var figure_scale := clampf(1.08 - float(count) * 0.032, 0.66, 0.96)
+	for i in range(count):
+		var seat: Dictionary = seats[i]
+		var id: int = int(seat.get("id", i + 1))
+		if id not in confirmed_ids:
+			continue
+		var angle := seat_angle(i)
+		var dir := Vector2.from_angle(angle)
+		var is_local := id == local_player_id
+		var rim_pos := center + dir * (radius + (14.0 if not is_local else 10.0) * figure_scale)
+		var badge := (
+			rim_pos + Vector2(30.0 * figure_scale, -2.0 * figure_scale)
+			if is_local
+			else rim_pos + dir.orthogonal() * (25.0 * figure_scale) + dir * (4.0 * figure_scale)
+		)
+		var badge_r := maxf(9.0, 11.0 * figure_scale)
+		draw_circle(badge + Vector2(1.5, 1.5), badge_r, Color(Ink.INK, 0.18))
+		draw_circle(badge, badge_r, Ink.PAPER_CARD)
+		draw_arc(badge, badge_r, 0.0, TAU, 24, Ink.INK, 1.6, true)
+		var s := badge_r / 10.0
+		draw_polyline(PackedVector2Array([
+			badge + Vector2(-4.2, 0.2) * s,
+			badge + Vector2(-1.1, 3.4) * s,
+			badge + Vector2(4.8, -3.8) * s
+		]), Ink.CRIMSON, 2.3, true)
 
 func _draw_topdown_bureaucrat(pos: Vector2, seat_ang: float, s: float, id: int,
 		alive: bool, is_local: bool, is_hit: bool) -> void:
@@ -726,21 +754,27 @@ func _draw_seat_plates(center: Vector2, radius: float) -> void:
 			Ink.draw_rubber_stamp(self, Vector2(rect.end.x - 28.0, rect.position.y + 4.0),
 				stamp_txt, _ui_font, 11, stamp_col, 8.0, id + 50, Ink.PAPER_CARD)
 
+func _local_rim_caption(seat: Dictionary, is_hit: bool) -> String:
+	var parts: Array[String] = ["♦ %s（你）" % str(seat["name"])]
+	if seat.has("hp"):
+		parts.append("HP %d" % int(seat["hp"]))
+	if is_hit:
+		parts.append("预落点" if center_caption == "基础位移" else ("已防御" if hit_defended else "命中!"))
+	return "  ·  ".join(parts)
+
 func _draw_local_rim_badge(center: Vector2, radius: float, seat: Dictionary, is_hit: bool) -> void:
-	# 本人（6点钟位置）的精炼名牌条，紧贴桌下沿，手牌在下方扇形区显示
-	var badge_w := 178.0
+	# 本人名牌使用真实昵称，并保留本人标记和 HP；按文字宽度扩展原名牌。
+	var caption := _local_rim_caption(seat, is_hit)
+	var font_size := 13
+	var text_width := _ui_font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var badge_w := maxf(178.0, text_width + 24.0)
 	var badge_h := 28.0
 	var pos := Vector2(center.x - badge_w * 0.5, center.y + radius + 24.0)
 	var rect := Rect2(pos, Vector2(badge_w, badge_h))
 	var bg := Color("fdf2f3") if is_hit else Ink.INK
 	var fg := Ink.CRIMSON if is_hit else Ink.PAPER_CARD
 	Ink.draw_pen_rect(self, rect, bg, Ink.CRIMSON if is_hit else Ink.INK, 1.8, 99, 0.6, 1.2)
-	var parts: Array[String] = ["♦ 你"]
-	if seat.has("hp"):
-		parts.append("HP %d" % int(seat["hp"]))
-	if is_hit:
-		parts.append("预落点" if center_caption == "基础位移" else ("已防御" if hit_defended else "命中!"))
-	Ink.draw_centered_text(self, _ui_font, "  ·  ".join(parts), rect.get_center(), 13, fg)
+	Ink.draw_centered_text(self, _ui_font, caption, rect.get_center(), font_size, fg)
 
 func _draw_card_face_mini(rect: Rect2, card: Dictionary, is_table: bool, alpha: float = 1.0) -> void:
 	var played: bool = bool(card.get("played", false))

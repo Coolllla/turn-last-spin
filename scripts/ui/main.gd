@@ -2,6 +2,10 @@ extends Control
 const Rules = preload("res://scripts/core/game_rules.gd")
 const NetBridge = preload("res://scripts/network/net_bridge.gd")
 const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
+const TutorialProgress = preload("res://scripts/core/tutorial_progress.gd")
+const TutorialPrompt = preload("res://scripts/ui/tutorial_prompt.gd")
+const LocalSetupPage = preload("res://scripts/ui/local_setup_page.gd")
+const GameSettingsPage = preload("res://scripts/ui/game_settings_page.gd")
 ## 启动菜单、联机场景（连线 / 建房加房 / 房间大厅）、独立房间设置页与对局界面。
 
 @export_group("本地测试")
@@ -13,6 +17,7 @@ const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
 @onready var game = $Session
 @onready var paper_bg = $Background
 @onready var mode_menu = $ModeMenu
+@onready var nickname_input: LineEdit = $ModeMenu/Stage/NicknameInput
 @onready var online_menu: Control = %OnlineMenu
 @onready var online_backdrop = %OnlineBackdrop
 @onready var online_top_utility: Control = $OnlineMenu/TopUtility
@@ -29,11 +34,13 @@ const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
 @onready var lobby_protocol_line: Label = %LobbyProtocolLine
 @onready var message_label: Label = %Message
 @onready var connect_stage: Control = %ConnectStage
+@onready var connect_zone_tag: Label = $OnlineMenu/DarkZone/ConnectStage/ZoneTag
 @onready var dispatch_stage: Control = %DispatchStage
 @onready var lobby_stage: Control = %LobbyStage
 @onready var address_input: LineEdit = %AddressInput
 @onready var port_input: LineEdit = %PortInput
 @onready var connection_row: HBoxContainer = %ConnectionRow
+@onready var network_hint: Label = %NetworkHint
 @onready var host_button = %HostButton
 @onready var create_room_button = %CreateRoomButton
 @onready var join_button = %JoinButton
@@ -60,9 +67,12 @@ const MemberRowScript = preload("res://scripts/ui/lobby_member_row.gd")
 
 var mode_selected: bool = false
 var _room_settings_open: bool = false
+var _local_setup_open: bool = false
+var _game_settings_open: bool = false
 var _was_online_visible: bool = false
 var _was_in_match: bool = false
 var _active_online_stage: String = ""
+var _auto_connect_pending: bool = false
 var _online_anim: Tween
 var _settings_anim: Tween
 var auto_smoke: bool = false
@@ -73,9 +83,18 @@ var auto_expected_players: int = 2
 var auto_initial_lives: int = 1
 var auto_silent: bool = false
 var _copy_reset_timer: Timer
+var _tutorial_prompt: TutorialPrompt
+var _local_setup_page: Control
+var _game_settings_page: Control
+var _leaving := false
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	nickname_input.text = game.nickname
+	nickname_input.focus_exited.connect(_save_nickname)
+	nickname_input.text_submitted.connect(func(_value: String): _save_nickname())
 	address_input.text = str(ProjectSettings.get_setting("turn/network/server_address", "127.0.0.1"))
+	port_input.text = str(ProjectSettings.get_setting("turn/network/server_port", NetBridge.DEFAULT_PORT))
 	room_code_input.text_changed.connect(_on_room_code_edited)
 	_copy_reset_timer = Timer.new()
 	_copy_reset_timer.one_shot = true
@@ -92,8 +111,32 @@ func _ready() -> void:
 	game.changed.connect(_refresh)
 
 	mode_menu.online_selected.connect(_on_online_game)
-	mode_menu.classic_selected.connect(_start_local_mode.bind(Rules.Mode.CLASSIC))
-	mode_menu.greed_selected.connect(_start_local_mode.bind(Rules.Mode.GREED))
+	mode_menu.classic_selected.connect(_on_open_local_setup.bind(Rules.Mode.CLASSIC))
+	mode_menu.greed_selected.connect(_on_open_local_setup.bind(Rules.Mode.GREED))
+	mode_menu.settings_requested.connect(_on_open_game_settings)
+
+	var mono_font: Font = settings_classic_btn.mono_font
+	var badge_node: Label = room_settings_page.get_node("Content/Layout/Masthead/SubtitleRow/SettingsBadge")
+	var subtitle_font: Font = badge_node.get_theme_font("font") if badge_node != null else null
+	var input_normal: StyleBox = address_input.get_theme_stylebox("normal")
+	var input_focus: StyleBox = address_input.get_theme_stylebox("focus")
+
+	_local_setup_page = LocalSetupPage.new()
+	_local_setup_page.name = "LocalSetupPage"
+	add_child(_local_setup_page)
+	move_child(_local_setup_page, match_view.get_index())
+	_local_setup_page.setup(mono_font, subtitle_font)
+	_local_setup_page.start_requested.connect(_on_local_setup_start)
+	_local_setup_page.back_requested.connect(_on_close_local_setup)
+
+	_game_settings_page = GameSettingsPage.new()
+	_game_settings_page.name = "GameSettingsPage"
+	add_child(_game_settings_page)
+	move_child(_game_settings_page, match_view.get_index())
+	_game_settings_page.setup(mono_font, subtitle_font, input_normal, input_focus)
+	_game_settings_page.tutorial_requested.connect(_on_settings_tutorial)
+	_game_settings_page.nickname_changed.connect(_on_settings_nickname_changed)
+	_game_settings_page.back_requested.connect(_on_close_game_settings)
 
 	if local_test:
 		_start_local_mode(local_game_mode)
@@ -113,19 +156,158 @@ func _ready() -> void:
 	_refresh()
 	if auto_smoke:
 		game.connect_server("127.0.0.1", 24680)
+	elif TutorialProgress.should_prompt():
+		_show_tutorial_prompt()
+
+func _show_tutorial_prompt() -> void:
+	if _tutorial_prompt == null:
+		_tutorial_prompt = TutorialPrompt.new()
+		_tutorial_prompt.accepted.connect(_on_tutorial_accepted)
+		_tutorial_prompt.skipped.connect(_on_tutorial_skipped)
+		add_child(_tutorial_prompt)
+	_tutorial_prompt.open_prompt()
+
+func _on_tutorial_accepted() -> void:
+	TutorialProgress.mark_prompted()
+	if transition_wipe != null and not transition_wipe.is_busy():
+		transition_wipe.play_cut(_start_tutorial_match, Vector2(-0.885, 0.465))
+	else:
+		_start_tutorial_match()
+
+func _on_tutorial_skipped() -> void:
+	TutorialProgress.mark_prompted()
+	if is_instance_valid(mode_menu) and mode_menu.visible:
+		mode_menu._focus_default()
+
+func _start_tutorial_match() -> void:
+	mode_selected = true
+	match_view.set_entry_blend(1.0)
+	game.start_tutorial()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _room_settings_open and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _room_settings_open:
 			_on_close_room_settings()
 			get_viewport().set_input_as_handled()
+		elif _local_setup_open:
+			_on_close_local_setup()
+			get_viewport().set_input_as_handled()
+		elif _game_settings_open:
+			_on_close_game_settings()
+			get_viewport().set_input_as_handled()
+
+func _save_nickname() -> void:
+	if game.set_nickname(nickname_input.text):
+		nickname_input.text = game.nickname
+		if is_instance_valid(_game_settings_page):
+			_game_settings_page.sync_state(game.nickname)
+	else:
+		nickname_input.text = game.nickname
+		nickname_input.placeholder_text = "昵称无效，请输入 1～20 个字符"
+
+func _on_settings_nickname_changed(raw_name: String) -> void:
+	if game.set_nickname(raw_name):
+		nickname_input.text = game.nickname
+		if is_instance_valid(_game_settings_page):
+			_game_settings_page.sync_state(game.nickname)
+			_game_settings_page.show_nickname_error("昵称已保存，联机建房或入房时自动同步。")
+	else:
+		if is_instance_valid(_game_settings_page):
+			_game_settings_page.sync_state(game.nickname)
+			_game_settings_page.show_nickname_error("昵称无效，请输入 1～20 个可显示字符。")
+
+func _on_open_local_setup(mode: Rules.Mode) -> void:
+	_save_nickname()
+	local_game_mode = mode
+	_game_settings_open = false
+	_local_setup_open = true
+	if is_instance_valid(_local_setup_page):
+		_local_setup_page.configure(local_player_count, local_initial_lives, local_game_mode)
+	_refresh()
+	if is_instance_valid(_local_setup_page):
+		_local_setup_page.play_enter()
+
+func _on_close_local_setup() -> void:
+	if not _local_setup_open:
+		return
+	if auto_smoke or transition_wipe == null:
+		_local_setup_open = false
+		_refresh()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(func() -> void:
+		_local_setup_open = false
+		_refresh(),
+		Vector2(0.885, -0.465))
+
+func _on_local_setup_start(player_count: int, initial_lives: int, mode: int) -> void:
+	local_player_count = clampi(player_count, 2, Rules.MAX_PLAYERS)
+	local_initial_lives = clampi(initial_lives, 1, Rules.MAX_INITIAL_LIVES)
+	local_game_mode = mode as Rules.Mode
+	var begin_match := func() -> void:
+		_local_setup_open = false
+		mode_selected = true
+		match_view.set_entry_blend(1.0)
+		game.start_local_test(local_player_count, local_initial_lives, local_game_mode)
+	if auto_smoke or transition_wipe == null:
+		begin_match.call()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(begin_match, Vector2(-0.885, 0.465))
+
+func _on_open_game_settings() -> void:
+	_save_nickname()
+	_local_setup_open = false
+	if is_instance_valid(_game_settings_page):
+		_game_settings_page.sync_state(game.nickname)
+	var show_page := func() -> void:
+		_game_settings_open = true
+		_refresh()
+		if is_instance_valid(_game_settings_page):
+			_game_settings_page.play_enter()
+	if auto_smoke or transition_wipe == null:
+		show_page.call()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(show_page, Vector2(-0.885, 0.465))
+
+func _on_close_game_settings() -> void:
+	if not _game_settings_open:
+		return
+	if auto_smoke or transition_wipe == null:
+		_game_settings_open = false
+		_refresh()
+		return
+	if transition_wipe.is_busy():
+		return
+	transition_wipe.play_cut(func() -> void:
+		_game_settings_open = false
+		_refresh(),
+		Vector2(0.885, -0.465))
+
+func _on_settings_tutorial() -> void:
+	_game_settings_open = false
+	_on_tutorial_accepted()
 
 func _on_online_game() -> void:
+	_save_nickname()
 	mode_selected = true
+	_start_auto_connect()
 	_refresh()
-	address_input.grab_focus()
+
+func _start_auto_connect() -> void:
+	if game.phase != "offline":
+		return
+	_auto_connect_pending = true
+	game.connect_server(address_input.text.strip_edges(), _port())
+	if game.phase != "connecting":
+		_auto_connect_pending = false
 
 func _start_local_mode(mode: Rules.Mode) -> void:
+	_save_nickname()
 	local_game_mode = mode
 	mode_selected = true
 	game.start_local_test(local_player_count, local_initial_lives, local_game_mode)
@@ -149,9 +331,10 @@ func _on_menu() -> void:
 
 func _return_to_mode_menu() -> void:
 	_room_settings_open = false
+	_auto_connect_pending = false
 	mode_selected = false
 	if game.role == "client" and game.phase != "offline":
-		game.disconnect_server()
+		await game.disconnect_server()
 	else:
 		_refresh()
 
@@ -165,9 +348,21 @@ func _on_match_menu() -> void:
 	transition_wipe.play_cover_only(_reload_to_menu, Vector2(0.885, -0.465))
 
 func _reload_to_menu() -> void:
+	if _leaving:
+		return
+	_leaving = true
 	if game.role == "client" and game.phase != "offline":
-		game.disconnect_server()
+		await game.disconnect_server()
 	get_tree().reload_current_scene()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and not _leaving:
+		_leaving = true
+		if mode_menu.visible:
+			_save_nickname()
+		if game.role == "client":
+			await game.disconnect_server()
+		get_tree().quit()
 
 func _on_connect_submitted(_text: String) -> void:
 	_on_host()
@@ -275,21 +470,27 @@ func _on_start() -> void:
 	game.request_start()
 
 func _on_return() -> void:
-	if game.role == "local":
+	if game.is_tutorial():
+		game.start_tutorial()
+	elif game.role == "local":
 		game.start_local_test(local_player_count, local_initial_lives, local_game_mode)
 	else:
 		game.request_return_lobby()
 
 func _refresh() -> void:
+	if game.phase != "connecting":
+		_auto_connect_pending = false
 	var disconnected: bool = game.role == "none" and game.phase == "offline"
 	var in_match: bool = game.phase in ["round_intro", "choosing", "round_preview", "super_window", "result", "ended", "aborted"]
 	var in_lobby: bool = game.phase == "lobby"
 	if not in_lobby:
 		_room_settings_open = false
 
-	var show_mode_menu: bool = not mode_selected and disconnected
+	var show_local_setup: bool = _local_setup_open and disconnected and not mode_selected
+	var show_game_settings: bool = _game_settings_open and disconnected and not mode_selected
+	var show_mode_menu: bool = not mode_selected and disconnected and not show_local_setup and not show_game_settings
 	var show_settings_page: bool = in_lobby and _room_settings_open
-	var show_online_menu: bool = not show_mode_menu and not in_match and not show_settings_page
+	var show_online_menu: bool = not show_mode_menu and not show_local_setup and not show_game_settings and not in_match and not show_settings_page
 
 	var prev_online_visible: bool = _was_online_visible
 	var prev_in_match: bool = _was_in_match
@@ -298,6 +499,12 @@ func _refresh() -> void:
 	mode_menu.visible = show_mode_menu
 	online_menu.visible = show_online_menu
 	room_settings_page.visible = show_settings_page
+	if is_instance_valid(_local_setup_page):
+		_local_setup_page.visible = show_local_setup
+	if is_instance_valid(_game_settings_page):
+		_game_settings_page.visible = show_game_settings
+	if is_instance_valid(_tutorial_prompt) and not show_mode_menu:
+		_tutorial_prompt.visible = false
 
 	# 联机场景满幅插画自带右侧黑块，关闭纸底角标避免右下角冲突；进入独立设置页或主菜单时恢复角标
 	var want_corners: bool = not show_online_menu
@@ -337,11 +544,21 @@ func _refresh() -> void:
 
 	message_label.text = game.status
 
-	# 右侧黑底斜块内三个阶段互斥切换：连接 / 建房加房 / 房间大厅
+	# 选择联机模式后自动连接服务器；不再显示手动地址输入框，离线时直接提供「连接服务器」按钮。
+	var auto_connecting: bool = _auto_connect_pending and game.phase == "connecting"
 	var show_connect: bool = game.phase in ["offline", "connecting", "reconnecting"]
 	connect_stage.visible = show_connect
 	dispatch_stage.visible = game.phase == "connected"
 	lobby_stage.visible = in_lobby
+	connection_row.visible = false
+	host_button.visible = not auto_connecting
+	network_hint.visible = true
+	if auto_connecting:
+		connect_zone_tag.text = "♦  AUTO DIAL  //  自动连接"
+		network_hint.text = "正在自动连接服务器，请稍候…"
+	else:
+		connect_zone_tag.text = "♦  SERVER LINK  //  连接服务器"
+		network_hint.text = "点击下方按钮连接服务器，进入创建或加入房间界面。"
 
 	var next_stage: String = "lobby" if in_lobby else ("dispatch" if game.phase == "connected" else ("connect" if show_connect else ""))
 
@@ -358,8 +575,8 @@ func _refresh() -> void:
 			host_button.title_text = "正在恢复席位…"
 			host_button.english_tag = "RESUMING"
 		else:
-			host_button.title_text = "连接专服"
-			host_button.english_tag = "DIAL SERVER"
+			host_button.title_text = "连接服务器"
+			host_button.english_tag = "CONNECT SERVER"
 
 	if in_lobby:
 		_refresh_lobby()

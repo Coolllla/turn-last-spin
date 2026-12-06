@@ -10,6 +10,7 @@ const HandCardScene = preload("res://scenes/ui/hand_card.tscn")
 const HandCard = preload("res://scripts/ui/hand_card.gd")
 const Rules = preload("res://scripts/core/game_rules.gd")
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
+const TutorialOverlay = preload("res://scripts/ui/tutorial_overlay.gd")
 const DEAL_SECONDS := 0.68
 
 @onready var table: Control = $Table
@@ -62,6 +63,7 @@ var _incoming_ids: Array[int] = []
 var _initial_spin: bool = false
 var _animation: Tween
 var _announcement_animation: Tween
+var _tutorial_overlay: TutorialOverlay
 
 func _ready() -> void:
 	reward.delivered.connect(_on_reward_delivered)
@@ -85,6 +87,14 @@ func _ready() -> void:
 	resized.connect(_close_card_menu)
 	primary_button.disabled = true
 	_clear_children(hand_fan)
+	_tutorial_overlay = TutorialOverlay.new()
+	_tutorial_overlay.next_round_requested.connect(func() -> void:
+		if game != null and game.is_tutorial():
+			game.advance_tutorial_round())
+	_tutorial_overlay.return_menu_requested.connect(func() -> void:
+		menu_requested.emit())
+	_tutorial_overlay.step_changed.connect(_refresh_tutorial)
+	add_child(_tutorial_overlay)
 
 func set_entry_blend(amount: float) -> void:
 	wheel.self_modulate.a = amount
@@ -127,12 +137,17 @@ func present() -> void:
 		_close_card_menu()
 		_show_wheel({})
 		_render_statistics()
-	elif phase == "ended" and round_number == 0:
-		_round_state = {}
+	elif phase == "ended" and not game.last_result.has("target_index") and phase != _last_phase:
+		# 退场导致直接终局，不伪造轮盘命中或播放一次额外旋转。
+		_round_state = game.public
 		_stop_animation()
 		wheel.clear_placements()
 		wheel.table_cards = {}
-		wheel.seats = []
+		_update_wheel_seats({})
+		wheel.start_index = -1
+		wheel.target_index = -1
+		wheel.center_caption = ""
+		wheel.center_steps = "—"
 		wheel.queue_redraw()
 		_render_statistics()
 	elif phase in ["round_preview", "super_window"] and (phase != _last_phase or _round_key != round_key):
@@ -175,6 +190,8 @@ func present() -> void:
 		var hands_dict: Dictionary = game.public.get("hands", {})
 		var hand: Array = hands_dict.get(game.local_id(), [])
 		for card in hand:
+			if int(card.get("dealt_round", round_number)) != round_number:
+				continue
 			var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % int(card["id"]))
 			if slot != null:
 				_incoming_ids.append(slot.card_id)
@@ -236,6 +253,7 @@ func _on_reward_delivered(gain: int) -> void:
 	_pending_gain -= gain
 	coins.set_amount(maxi(0, _wallet_balance - _pending_gain), true)
 	_present_reward()
+	_refresh_tutorial()
 
 func reset() -> void:
 	_hide_round_announcement()
@@ -261,6 +279,8 @@ func reset() -> void:
 	_close_card_menu()
 	stats_panel.hide()
 	shop.reset()
+	if _tutorial_overlay != null:
+		_tutorial_overlay.reset_state()
 
 func _show_round_announcement(number: int, duration: float) -> void:
 	_hide_round_announcement()
@@ -391,6 +411,7 @@ func _on_shop_view_changed(amount: float) -> void:
 	if amount > 0.0:
 		stats_panel.hide()
 		_close_card_menu()
+	_refresh_tutorial()
 
 func _update_wheel_seats(result: Dictionary) -> void:
 	var seats: Array = []
@@ -445,7 +466,7 @@ func _update_wheel_seats(result: Dictionary) -> void:
 			seat["hp"] = hp
 			seat["alive"] = hp > 0
 		else:
-			seat["alive"] = true
+			seat["alive"] = _presenting_result or not result.get("forfeited", []).has(id)
 		seats.append(seat)
 
 	_wheel_balances = balances_map.duplicate()
@@ -612,11 +633,14 @@ func _refresh_controls() -> void:
 	shop.present(_initial_spin or _presenting_result)
 
 	var is_local: bool = game.role == "local"
-	count_picker.visible = is_local
-	lives_picker.visible = is_local and game.game_mode == Rules.Mode.CLASSIC
+	count_picker.visible = false
+	lives_picker.visible = false
+	menu_button.visible = allow_menu
+	menu_button.text = "主菜单" if is_local else "退出对局"
 	if _presenting_result:
 		primary_button.text = "结算中"
 		primary_button.disabled = true
+		_refresh_tutorial()
 		return
 
 	var ranking: Array = game.public.get("ranking", [])
@@ -636,7 +660,6 @@ func _refresh_controls() -> void:
 		count_picker.select(count_picker.get_item_index(game.members.size()))
 		lives_picker.select(lives_picker.get_item_index(game.initial_lives))
 	restart_button.visible = is_local
-	menu_button.visible = is_local and allow_menu
 	primary_button.disabled = true
 	primary_button.theme_type_variation = &"InkButton"
 	match game.phase:
@@ -665,10 +688,18 @@ func _refresh_controls() -> void:
 			elif game.am_host():
 				primary_button.text = "♦  返回房间"
 			primary_button.disabled = not (is_local or game.am_host())
+	_refresh_tutorial()
+
+func _refresh_tutorial() -> void:
+	if _tutorial_overlay == null or game == null:
+		return
+	_tutorial_overlay.sync_from_match(self, game)
+	_tutorial_overlay.apply_input_gating(self, game)
 
 func _update_status() -> void:
 	var timed_phase: bool = game.phase in ["choosing", "super_window"]
-	var show_clock: bool = timed_phase and not _initial_spin
+	var is_tut: bool = game.is_tutorial()
+	var show_clock: bool = timed_phase and not _initial_spin and not is_tut
 	var secs: int = game.seconds_left() if show_clock else -1
 	var ratio: float = clampf(game.phase_time_left() / maxf(1.0, _phase_duration), 0.0, 1.0) if show_clock else 0.0
 
@@ -694,7 +725,7 @@ func _update_status() -> void:
 			"round_intro":
 				caption = "新回合发牌"
 			"choosing":
-				caption = "定初始指向" if _initial_spin else "出牌决策"
+				caption = "定初始指向" if _initial_spin else ("演练引导" if is_tut else "出牌决策")
 			"super_window":
 				caption = "超级卡窗口"
 				urgent = true
@@ -725,17 +756,17 @@ func _update_status() -> void:
 		if _initial_spin:
 			status_str = "正在确定本轮初始指向…"
 		elif game.phase == "choosing":
-			status_str = "点击 +1、−1 或道具出牌，也可选择不出牌" if game.can_act() else status_str
+			status_str = "点击 +1、−1 或道具出牌，也可选择不出牌" if game.can_act() else ""
 		elif game.phase == "super_window":
 			status_str = "点击超级卡选择 +1 或 −1" if game.can_use_super() else "倒计时结束后自动结算"
 	elif game.phase == "ended":
 		var winner: int = int(game.last_result.get("winner", 0))
-		status_str = "♦ %s获得最终胜利！" % ("你" if winner == game.local_id() else game.name_for(winner) + " ")
+		status_str = "♦ 本局结束，无获胜者" if winner == 0 else "♦ %s获得最终胜利！" % ("你" if winner == game.local_id() else game.name_for(winner) + " ")
 
 	if game.game_mode == Rules.Mode.GREED and game.phase == "choosing" and not _initial_spin:
 		var pool: int = game.public.get("greed_pool", 0)
 		if pool > 0:
-			status_str += "   ·   公共奖池 %dr" % pool
+			status_str = ("公共奖池 %dr" % pool) if status_str.is_empty() else ("%s   ·   公共奖池 %dr" % [status_str, pool])
 
 	if status_label.text != status_str:
 		status_label.text = status_str
@@ -772,6 +803,7 @@ func _open_card_menu(button: Button) -> void:
 	var room: Vector2 = size - action_menu.size - Vector2(18.0, 18.0)
 	var point := top - global_position - Vector2(action_menu.size.x * 0.5, action_menu.size.y + 16.0)
 	action_menu.position = point.clamp(Vector2(18.0, 96.0), room.max(Vector2(18.0, 96.0)))
+	_refresh_tutorial()
 
 func _close_card_menu() -> void:
 	if is_instance_valid(_selected_card):
@@ -779,6 +811,7 @@ func _close_card_menu() -> void:
 	_selected_card = null
 	action_menu.close_point_picker()
 	action_overlay.hide()
+	_refresh_tutorial()
 
 func _on_overlay_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -850,7 +883,7 @@ func _input(event: InputEvent) -> void:
 		_close_card_menu()
 	elif event.keycode == KEY_SPACE and not action_overlay.visible:
 		_on_primary()
-	elif event.keycode == KEY_R and game.role == "local":
+	elif event.keycode == KEY_R and game.role == "local" and not game.is_tutorial():
 		restart_requested.emit()
 	else:
 		return

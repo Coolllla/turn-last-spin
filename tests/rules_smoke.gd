@@ -25,6 +25,7 @@ func _run() -> void:
 		for p in state["alive"]:
 			var hand: Array = state["hands"][p]
 			ok = _check(hand.map(func(card): return card["value"]) == [1, -1], "fresh signed pair") and ok
+			ok = _check(hand.size() <= Rules.MAX_NORMAL_CARDS, "normal hand cap") and ok
 		var outcome: Dictionary = Rules.finish_round(state, {})
 		ok = _check(bool(outcome.get("ok", false)), "PASS round resolves") and ok
 		ok = _check(int(outcome.get("delta", 123)) == 0, "PASS movement zero") and ok
@@ -53,6 +54,21 @@ func _run() -> void:
 	ok = _check(int(state2["played"].get(-1, 0)) == 1, "one negative card played") and ok
 	ok = _check(int(Rules.statistics(state2)["discarded"]) == 3, "all unused cards discarded") and ok
 	ok = _check(bool(r["stats_valid"]), "statistics preserved") and ok
+	# 每轮普通手牌上限为两张（+1/-1），回合结束弃置；特殊牌独立保留。
+	var capped: Dictionary = Rules.make_state([1, 2], 5)
+	capped["special_cards"][1] = {"defense": 3, "change": 2}
+	for turn in range(3):
+		Rules.begin_round(capped, rng)
+		capped["initial_index"] = 1
+		ok = _check(capped["hands"][1].size() == Rules.MAX_NORMAL_CARDS, "normal capacity") and ok
+		ok = _check(capped["hands"][1].back()["dealt_round"] == turn + 1, "dealt_round tracks current round") and ok
+		var actions := {} if turn < 2 else {1: {"type": "play", "card_id": capped["hands"][1][0]["id"], "sign": 1}}
+		ok = _check(Rules.finish_round(capped, actions)["stats_valid"], "capped hand statistics") and ok
+		ok = _check(capped["hands"][1].is_empty(), "ordinary cards discarded after round") and ok
+	Rules.begin_round(capped, rng)
+	ok = _check(capped["hands"][1].size() == Rules.MAX_NORMAL_CARDS and capped["special_cards"][1]["defense"] == 3, "refill independent of specials") and ok
+	ok = _check(capped["hands"][1].back()["dealt_round"] == 4, "replacement card is newly issued") and ok
+	ok = _check(Rules.stats_hold(capped), "refill conservation") and ok
 	if ok:
 		print("TURN_RULES_OK rounds=11 issued=154 fixed_pair=pass negative=pass")
 		quit(0)
