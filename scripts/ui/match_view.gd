@@ -633,8 +633,8 @@ func _refresh_controls() -> void:
 	shop.present(_initial_spin or _presenting_result)
 
 	var is_local: bool = game.role == "local"
-	count_picker.visible = is_local
-	lives_picker.visible = is_local and game.game_mode == Rules.Mode.CLASSIC
+	count_picker.visible = false
+	lives_picker.visible = false
 	menu_button.visible = allow_menu
 	menu_button.text = "主菜单" if is_local else "退出对局"
 	if _presenting_result:
@@ -756,7 +756,7 @@ func _update_status() -> void:
 		if _initial_spin:
 			status_str = "正在确定本轮初始指向…"
 		elif game.phase == "choosing":
-			status_str = "点击 +1、−1 或道具出牌，也可选择不出牌" if game.can_act() else status_str
+			status_str = "点击 +1、−1 或道具出牌，也可选择不出牌" if game.can_act() else ""
 		elif game.phase == "super_window":
 			status_str = "点击超级卡选择 +1 或 −1" if game.can_use_super() else "倒计时结束后自动结算"
 	elif game.phase == "ended":
@@ -766,7 +766,7 @@ func _update_status() -> void:
 	if game.game_mode == Rules.Mode.GREED and game.phase == "choosing" and not _initial_spin:
 		var pool: int = game.public.get("greed_pool", 0)
 		if pool > 0:
-			status_str += "   ·   公共奖池 %dr" % pool
+			status_str = ("公共奖池 %dr" % pool) if status_str.is_empty() else ("%s   ·   公共奖池 %dr" % [status_str, pool])
 
 	if status_label.text != status_str:
 		status_label.text = status_str

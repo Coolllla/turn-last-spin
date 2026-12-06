@@ -37,11 +37,11 @@ func _run() -> void:
 	if game.phase != "offline":
 		_fail("取消自动连接后没有回到离线状态")
 		return
-	if not view.connection_row.visible or not view.host_button.visible:
-		_fail("自动连接失败后没有回退到手填地址表单")
+	if view.connection_row.visible or not view.host_button.visible:
+		_fail("断开后应隐藏地址输入框并显示连接服务器按钮")
 		return
-	if not view.connect_zone_tag.text.contains("LINE PARAMETERS"):
-		_fail("回退后阶段标识没有恢复")
+	if not view.connect_zone_tag.text.contains("SERVER LINK"):
+		_fail("断开后阶段标识没有切换到连接服务器")
 		return
 	print("TURN_AUTO_CONNECT_OK")
 	scene.queue_free()
