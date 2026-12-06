@@ -165,7 +165,8 @@ func sync_state(current_nickname: String) -> void:
 	if _nickname_input != null and _nickname_input.text != current_nickname:
 		_nickname_input.text = current_nickname
 	if _display_strip != null:
-		var is_full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		var win := get_window()
+		var is_full := win != null and win.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
 		if _display_strip.get_item_count() == 0:
 			_display_strip.add_item("窗口模式", 0)
 			_display_strip.add_item("全屏模式", 1)
@@ -199,10 +200,13 @@ func _commit_nickname() -> void:
 		nickname_changed.emit(_nickname_input.text)
 
 func _on_display_selected(item_id: int) -> void:
+	var win := get_window()
+	if win == null:
+		return
 	if item_id == 1:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		win.mode = Window.MODE_FULLSCREEN
 	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		win.mode = Window.MODE_WINDOWED
 
 func _on_volume_changed(level: int) -> void:
 	var linear := clampf(float(level) / 5.0, 0.1, 1.0)
