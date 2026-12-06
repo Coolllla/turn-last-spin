@@ -137,12 +137,17 @@ func present() -> void:
 		_close_card_menu()
 		_show_wheel({})
 		_render_statistics()
-	elif phase == "ended" and round_number == 0:
-		_round_state = {}
+	elif phase == "ended" and not game.last_result.has("target_index") and phase != _last_phase:
+		# 退场导致直接终局，不伪造轮盘命中或播放一次额外旋转。
+		_round_state = game.public
 		_stop_animation()
 		wheel.clear_placements()
 		wheel.table_cards = {}
-		wheel.seats = []
+		_update_wheel_seats({})
+		wheel.start_index = -1
+		wheel.target_index = -1
+		wheel.center_caption = ""
+		wheel.center_steps = "—"
 		wheel.queue_redraw()
 		_render_statistics()
 	elif phase in ["round_preview", "super_window"] and (phase != _last_phase or _round_key != round_key):
@@ -185,6 +190,8 @@ func present() -> void:
 		var hands_dict: Dictionary = game.public.get("hands", {})
 		var hand: Array = hands_dict.get(game.local_id(), [])
 		for card in hand:
+			if int(card.get("dealt_round", round_number)) != round_number:
+				continue
 			var slot: HandCard = hand_fan.get_node_or_null("HandCard_%d" % int(card["id"]))
 			if slot != null:
 				_incoming_ids.append(slot.card_id)
@@ -459,7 +466,7 @@ func _update_wheel_seats(result: Dictionary) -> void:
 			seat["hp"] = hp
 			seat["alive"] = hp > 0
 		else:
-			seat["alive"] = true
+			seat["alive"] = _presenting_result or not result.get("forfeited", []).has(id)
 		seats.append(seat)
 
 	_wheel_balances = balances_map.duplicate()
@@ -628,6 +635,8 @@ func _refresh_controls() -> void:
 	var is_local: bool = game.role == "local"
 	count_picker.visible = is_local
 	lives_picker.visible = is_local and game.game_mode == Rules.Mode.CLASSIC
+	menu_button.visible = allow_menu
+	menu_button.text = "主菜单" if is_local else "退出对局"
 	if _presenting_result:
 		primary_button.text = "结算中"
 		primary_button.disabled = true
@@ -651,7 +660,6 @@ func _refresh_controls() -> void:
 		count_picker.select(count_picker.get_item_index(game.members.size()))
 		lives_picker.select(lives_picker.get_item_index(game.initial_lives))
 	restart_button.visible = is_local
-	menu_button.visible = is_local and allow_menu
 	primary_button.disabled = true
 	primary_button.theme_type_variation = &"InkButton"
 	match game.phase:
@@ -753,7 +761,7 @@ func _update_status() -> void:
 			status_str = "点击超级卡选择 +1 或 −1" if game.can_use_super() else "倒计时结束后自动结算"
 	elif game.phase == "ended":
 		var winner: int = int(game.last_result.get("winner", 0))
-		status_str = "♦ %s获得最终胜利！" % ("你" if winner == game.local_id() else game.name_for(winner) + " ")
+		status_str = "♦ 本局结束，无获胜者" if winner == 0 else "♦ %s获得最终胜利！" % ("你" if winner == game.local_id() else game.name_for(winner) + " ")
 
 	if game.game_mode == Rules.Mode.GREED and game.phase == "choosing" and not _initial_spin:
 		var pool: int = game.public.get("greed_pool", 0)

@@ -6,6 +6,7 @@ const Settings = preload("res://scripts/core/economy_settings.gd")
 static func initialize(state: Dictionary, values: Dictionary) -> void:
 	state["economy"] = Settings.new().values() if values.is_empty() else values.duplicate(true)
 	state["balances"] = {}
+	state["greed_pool"] = 0
 	state["special_cards"] = {}
 	state["purchases"] = {}
 	state["greed_pool"] = 0
@@ -13,6 +14,11 @@ static func initialize(state: Dictionary, values: Dictionary) -> void:
 		state["balances"][id] = state["economy"]["starting_balance"]
 		state["special_cards"][id] = {}
 		state["purchases"][id] = {}
+
+static func forfeit_balance(state: Dictionary, id: int, greed: bool) -> void:
+	if greed:
+		state["greed_pool"] += int(state["balances"][id])
+	state["balances"][id] = 0
 
 static func wallet(state: Dictionary, id: int) -> Dictionary:
 	return {
