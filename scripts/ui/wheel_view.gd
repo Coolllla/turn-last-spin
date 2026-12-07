@@ -4,6 +4,7 @@ extends Control
 ## 圆桌外围环坐钢笔官僚 + 高可读直立明牌席位卡 + 桌面盖牌/翻牌 + 中央活体朱红指针
 
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
+const CardArt = preload("res://scripts/ui/card_art.gd")
 
 const DECK_SIZE := Vector2(44.0, 60.0)
 const TABLE_FILL_A := Color("faf8f2")
@@ -778,6 +779,22 @@ func _draw_local_rim_badge(center: Vector2, radius: float, seat: Dictionary, is_
 
 func _draw_card_face_mini(rect: Rect2, card: Dictionary, is_table: bool, alpha: float = 1.0) -> void:
 	var played: bool = bool(card.get("played", false))
+	var points := str(card.get("points", ""))
+	var tex := CardArt.texture_for_table_card(card)
+	if tex != null:
+		var draw_r := CardArt.fitted_rect(tex, rect)
+		draw_texture_rect(tex, draw_r, false, Color(1.0, 1.0, 1.0, alpha))
+		if played and is_table:
+			draw_rect(draw_r, Color(Ink.CRIMSON, alpha), false, 1.6)
+		if not points.is_empty():
+			var pill_h := clampf(draw_r.size.y * 0.32, 13.0, 18.0)
+			var pill := Rect2(Vector2(draw_r.position.x + 2.0, draw_r.end.y - pill_h - 2.0),
+				Vector2(draw_r.size.x - 4.0, pill_h))
+			draw_rect(pill, Color(Ink.INK, 0.88 * alpha), true)
+			var font := display_font if display_font != null else _ui_font
+			Ink.draw_centered_text(self, font, points, pill.get_center(),
+				clampi(roundi(pill_h * 0.72), 9, 13), Color(Ink.PAPER_CARD, alpha))
+		return
 	var fill := Color("fdeeed", alpha) if (played and is_table) else Color(Ink.PAPER_CARD, alpha)
 	var ink := Color(Ink.CRIMSON, alpha) if played else Color(Ink.INK, alpha)
 	draw_rect(rect, fill, true)
@@ -786,7 +803,6 @@ func _draw_card_face_mini(rect: Rect2, card: Dictionary, is_table: bool, alpha: 
 	var mark := "%+d" % int(card["value"]) if card.get("signed", false) else str(card.get("value", ""))
 	if played and card.has("caption"):
 		mark = str(card["caption"])
-	var points := str(card.get("points", ""))
 	var f_size := clampi(roundi(rect.size.x * (0.58 if mark.length() <= 2 else 0.38)), 10, 20)
 	var font := display_font if (mark.is_valid_int() and display_font != null) else _ui_font
 	if points.is_empty():
@@ -798,7 +814,19 @@ func _draw_card_face_mini(rect: Rect2, card: Dictionary, is_table: bool, alpha: 
 			clampi(roundi(rect.size.x * 0.40), 10, 15), Ink.CRIMSON)
 
 func _draw_card_back_mini(rect: Rect2, quantity: int, alpha: float = 1.0) -> void:
-	# 实心黑墨暗牌背 + 象牙菱形纹（与参考图黑西装呼应，一眼与白色明牌区分！）
+	var back_tex := CardArt.texture_for_back()
+	if back_tex != null:
+		var draw_r := CardArt.fitted_rect(back_tex, rect)
+		draw_texture_rect(back_tex, draw_r, false, Color(1.0, 1.0, 1.0, alpha))
+		if quantity > 1 and draw_r.size.x >= 10.0:
+			var badge_h := clampf(draw_r.size.y * 0.30, 12.0, 16.0)
+			var badge := Rect2(Vector2(draw_r.position.x + 2.0, draw_r.end.y - badge_h - 2.0),
+				Vector2(draw_r.size.x - 4.0, badge_h))
+			draw_rect(badge, Color(Ink.CRIMSON, 0.92 * alpha), true)
+			Ink.draw_centered_text(self, _ui_font, "×%d" % quantity, badge.get_center(),
+				clampi(roundi(badge_h * 0.72), 9, 12), Color(Ink.PAPER_CARD, alpha))
+		return
+	# 实心黑墨暗牌背 + 象牙菱形纹（无贴图回退）
 	draw_rect(rect, Color(Ink.INK, alpha), true)
 	if rect.size.x >= 10.0:
 		draw_rect(rect.grow(-2.5), Color(Ink.PAPER_CARD, 0.75 * alpha), false, 1.0)

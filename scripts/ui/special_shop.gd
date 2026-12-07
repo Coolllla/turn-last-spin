@@ -5,6 +5,7 @@ extends Control
 signal view_changed(amount: float)
 
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
+const CardArt = preload("res://scripts/ui/card_art.gd")
 const Rules = preload("res://scripts/core/game_rules.gd")
 const HandCard = preload("res://scripts/ui/hand_card.gd")
 
@@ -348,8 +349,8 @@ func _draw() -> void:
 		Ink.draw_pen_rect(self, slot_rect, Color(Ink.PAPER, alpha), col_border,
 			2.0 if highlighted else 1.3, 150 + slot * 17, 0.65, 1.2)
 
-		# 卡牌插图缩略（黑底白纹 + 朱红角标）
-		var card_rect := Rect2(Vector2(slot_rect.get_center().x - 38.0, slot_rect.position.y + 14.0), Vector2(76.0, 102.0))
+		# 卡牌插图缩略（使用新立绘卡面，保持 298:462 比例）
+		var card_rect := Rect2(Vector2(slot_rect.get_center().x - 34.0, slot_rect.position.y + 12.0), Vector2(68.0, 105.0))
 		_draw_catalog_card(card_rect, kind, alpha)
 
 		# 卡名 + 单价
@@ -410,6 +411,11 @@ func _draw_briefcase_entry(opacity: float) -> void:
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 11, accent if hovered else Color(Ink.INK_SOFT, alpha))
 
 func _draw_catalog_card(rect: Rect2, kind: String, alpha: float) -> void:
+	var tex := CardArt.texture_for_hand(kind, 0)
+	if tex != null:
+		Ink.draw_hatch_shadow(self, rect, Vector2(3.0, 4.0), Color(Ink.INK, 0.22 * alpha), 4.0)
+		draw_texture_rect(tex, CardArt.fitted_rect(tex, rect), false, Color(1.0, 1.0, 1.0, alpha))
+		return
 	draw_rect(rect, Color(Ink.INK, alpha), true)
 	draw_rect(rect.grow(-4.0), Color(Ink.PAPER_CARD, 0.45 * alpha), false, 1.0)
 	Ink.draw_diamond(self, rect.position + Vector2(12.0, 13.0), 3.6, 5.2, Color(Ink.CRIMSON, alpha), true)

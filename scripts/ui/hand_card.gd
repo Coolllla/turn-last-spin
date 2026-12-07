@@ -3,6 +3,7 @@ extends Button
 ## 复古冷战扑克牌风格手牌：普通牌象牙纸面+朱红角标，特殊牌纯黑墨底+手绘徽记
 
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
+const CardArt = preload("res://scripts/ui/card_art.gd")
 
 const SPECIAL_NAMES := {"defense": "防御卡", "change": "变化卡", "super": "超级卡"}
 const SPECIAL_HINTS := {
@@ -68,11 +69,19 @@ func _draw() -> void:
 	var is_special: bool = SPECIAL_NAMES.has(kind)
 	var alpha: float = 0.52 if disabled else 1.0
 
-	# 1. 版画阴影
-	var shadow_off := Vector2(5.0, 6.0) if hovered else Vector2(3.0, 4.0)
-	Ink.draw_hatch_shadow(self, rect, shadow_off, Color(Ink.CRIMSON if hovered else Ink.INK, 0.28 * alpha), 4.2)
+	# 1. 克制的柔和版画投影（悬停/选中时微微拉深，不再加刺眼红框）
+	var shadow_off := Vector2(5.0, 8.0) if hovered else Vector2(3.0, 4.0)
+	Ink.draw_hatch_shadow(self, rect, shadow_off, Color(Ink.INK, (0.26 if hovered else 0.18) * alpha), 4.2)
 
-	# 2. 牌底与手绘双框
+	var tex := CardArt.texture_for_hand(kind, value)
+	if tex != null:
+		var draw_r := CardArt.fitted_rect(tex, rect)
+		draw_texture_rect(tex, draw_r, false, Color(1.0, 1.0, 1.0, alpha))
+		if is_special:
+			_draw_special_overlays(draw_r, font, alpha)
+		return
+
+	# 2. 牌底与手绘双框（无贴图回退）
 	var bg := Color(Ink.INK, alpha) if is_special else Color(Ink.PAPER_CARD, alpha)
 	var fg := Color(Ink.PAPER_CARD, alpha) if is_special else Color(Ink.INK, alpha)
 	var accent := Color(Ink.CRIMSON, alpha)
@@ -152,3 +161,16 @@ func _draw_special_face(rect: Rect2, font: Font, _serif: Font, fg: Color, accent
 	if font != null:
 		Ink.draw_centered_text(self, font, SPECIAL_NAMES[kind],
 			Vector2(rect.get_center().x, rect.end.y - 19.0), 13, fg)
+
+func _draw_special_overlays(rect: Rect2, font: Font, alpha: float) -> void:
+	if font == null:
+		return
+	var accent := Color(Ink.CRIMSON, alpha)
+	if quantity > 1:
+		var badge := Rect2(Vector2(rect.end.x - 26.0, rect.position.y + 4.0), Vector2(22.0, 17.0))
+		draw_rect(badge, accent, true)
+		Ink.draw_centered_text(self, font, "×%d" % quantity, badge.get_center(), 11, Color(Ink.PAPER_CARD, alpha))
+	var tag_h := 18.0
+	var tag_rect := Rect2(Vector2(rect.position.x + 5.0, rect.end.y - tag_h - 5.0), Vector2(rect.size.x - 10.0, tag_h))
+	draw_rect(tag_rect, Color(Ink.INK, 0.84 * alpha), true)
+	Ink.draw_centered_text(self, font, SPECIAL_NAMES[kind], tag_rect.get_center(), 11, Color(Ink.PAPER_CARD, alpha))

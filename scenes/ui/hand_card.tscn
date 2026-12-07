@@ -11,9 +11,9 @@ subpixel_positioning = 0
 fallbacks = Array[Font]([ExtResource("9_cjk_serif")])
 
 [node name="HandCard" type="Button"]
-custom_minimum_size = Vector2(82, 114)
-offset_right = 82.0
-offset_bottom = 114.0
+custom_minimum_size = Vector2(78, 120)
+offset_right = 78.0
+offset_bottom = 120.0
 mouse_default_cursor_shape = 2
 theme = ExtResource("2")
 flat = true

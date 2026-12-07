@@ -6,6 +6,7 @@ const TutorialProgress = preload("res://scripts/core/tutorial_progress.gd")
 const TutorialPrompt = preload("res://scripts/ui/tutorial_prompt.gd")
 const LocalSetupPage = preload("res://scripts/ui/local_setup_page.gd")
 const GameSettingsPage = preload("res://scripts/ui/game_settings_page.gd")
+const StartupSplash = preload("res://scripts/ui/startup_splash.gd")
 ## 启动菜单、联机场景（连线 / 建房加房 / 房间大厅）、独立房间设置页与对局界面。
 
 @export_group("本地测试")
@@ -166,8 +167,14 @@ func _ready() -> void:
 	_refresh()
 	if auto_smoke:
 		game.connect_server("127.0.0.1", 24680)
-	elif TutorialProgress.should_prompt():
-		_show_tutorial_prompt()
+	else:
+		if DisplayServer.get_name() != "headless":
+			var splash := StartupSplash.new()
+			add_child(splash)
+			if TutorialProgress.should_prompt():
+				splash.finished.connect(_show_tutorial_prompt)
+		elif TutorialProgress.should_prompt():
+			_show_tutorial_prompt()
 
 func _show_tutorial_prompt() -> void:
 	if _tutorial_prompt == null:
