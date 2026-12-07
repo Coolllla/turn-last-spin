@@ -1,6 +1,7 @@
 extends Control
 
 signal online_selected
+signal local_selected
 signal classic_selected
 signal greed_selected
 signal settings_requested
@@ -85,12 +86,13 @@ var _wipe_progress := 0.0:
 
 func _ready() -> void:
 	_online.pressed.connect(_select.bind(_online, func() -> void: online_selected.emit(), Transition.ONLINE))
-	_local.pressed.connect(_select.bind(_local, _show_local_modes.bind(true), Transition.KEEP_DIAL))
+	_local.pressed.connect(_select.bind(_local, func() -> void: local_selected.emit(), Transition.SETUP))
 	_settings.pressed.connect(_select.bind(_settings, func() -> void: settings_requested.emit(), Transition.STRIKE_ONLY))
 	_classic.pressed.connect(_select.bind(_classic, func() -> void: classic_selected.emit(), Transition.SETUP))
 	_greed.pressed.connect(_select.bind(_greed, func() -> void: greed_selected.emit(), Transition.SETUP))
 	_back.pressed.connect(_select.bind(_back, _show_local_modes.bind(false), Transition.KEEP_DIAL))
 	_quit.pressed.connect(_select.bind(_quit, get_tree().quit, Transition.STRIKE_ONLY))
+	_local_modes.hide()
 	resized.connect(_fit_stage)
 	visibility_changed.connect(_focus_default)
 	_wipe.draw.connect(_draw_wipe)

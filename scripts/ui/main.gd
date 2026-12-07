@@ -120,6 +120,7 @@ func _ready() -> void:
 	game.changed.connect(_refresh)
 
 	mode_menu.online_selected.connect(_on_online_game)
+	mode_menu.local_selected.connect(func() -> void: _on_open_local_setup(local_game_mode))
 	mode_menu.classic_selected.connect(_on_open_local_setup.bind(Rules.Mode.CLASSIC))
 	mode_menu.greed_selected.connect(_on_open_local_setup.bind(Rules.Mode.GREED))
 	mode_menu.settings_requested.connect(_on_open_game_settings)
