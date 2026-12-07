@@ -289,9 +289,9 @@ autowrap_mode = 3
 
 [node name="DarkZone" type="Control" parent="OnlineMenu" unique_id=194550119]
 layout_mode = 1
-anchor_left = 0.598
+anchor_left = 0.53
 anchor_top = 0.525
-anchor_right = 0.96
+anchor_right = 0.765
 anchor_bottom = 0.962
 grow_horizontal = 0
 grow_vertical = 0
@@ -505,7 +505,7 @@ theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = SubResource("DarkGhostNormal")
 theme_override_styles/pressed = SubResource("DarkGhostHover")
 theme_override_styles/hover = SubResource("DarkGhostHover")
-text = "×  断开专服并更换地址"
+text = "03   断开专服"
 
 [node name="LobbyStage" type="VBoxContainer" parent="OnlineMenu/DarkZone" unique_id=632700486]
 unique_name_in_owner = true
@@ -898,14 +898,7 @@ script = ExtResource("13_wipe")
 [connection signal="pressed" from="OnlineMenu/WhiteHeader/LobbyCodeBar/CopyCodeButton" to="." method="_on_copy_room_code"]
 [connection signal="text_submitted" from="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/AddrCol/AddressInput" to="." method="_on_connect_submitted"]
 [connection signal="text_submitted" from="OnlineMenu/DarkZone/ConnectStage/ConnectionRow/PortCol/PortInput" to="." method="_on_connect_submitted"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/ConnectStage/HostButton" to="." method="_on_host"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/DispatchStage/CreateRoomButton" to="." method="_on_create_room"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/DispatchStage/JoinButton" to="." method="_on_join"]
 [connection signal="text_submitted" from="OnlineMenu/DarkZone/DispatchStage/CodeRow/RoomCodeInput" to="." method="_on_join_submitted"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/DispatchStage/DisconnectButton" to="." method="_on_disconnect"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/ReadyButton" to="." method="_on_ready"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/StartButton" to="." method="_on_start"]
-[connection signal="pressed" from="OnlineMenu/DarkZone/LobbyStage/RoomSettingsButton" to="." method="_on_open_room_settings"]
 [connection signal="pressed" from="RoomSettingsPage/Content/Layout/Columns/RulesCol/SettingsClassicBtn" to="." method="_on_select_classic_mode"]
 [connection signal="pressed" from="RoomSettingsPage/Content/Layout/Columns/RulesCol/SettingsGreedBtn" to="." method="_on_select_greed_mode"]
 [connection signal="value_changed" from="RoomSettingsPage/Content/Layout/Columns/RulesCol/LivesStrip" to="." method="_on_lives_changed"]

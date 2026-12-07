@@ -9,12 +9,15 @@ const Ink = preload("res://scripts/ui/editorial_ink.gd")
 const DialOption = preload("res://scripts/ui/mode_dial_option.gd")
 const ModeDial = preload("res://scripts/ui/mode_dial.gd")
 const MatchView = preload("res://scripts/ui/match_view.gd")
+const OnlineBackdrop = preload("res://scripts/ui/online_backdrop.gd")
 const SPLIT_ANGLES := [198.0, 14.0, 90.0]
 const SPLIT_SIZES := [Vector2(352.0, 115.0), Vector2(352.0, 115.0), Vector2(259.0, 58.0)]
 
-enum Transition { LEAVE, KEEP_DIAL, STRIKE_ONLY, START_MATCH }
+enum Transition { SETUP, KEEP_DIAL, STRIKE_ONLY, START_MATCH, ONLINE, RETURN_FROM_SETUP }
 
 var match_view: MatchView
+var online_backdrop: OnlineBackdrop
+var setup_dial: ModeDial
 
 @onready var _stage: Control = $Stage
 @onready var _dial: ModeDial = $Stage/Dial
@@ -30,6 +33,7 @@ var match_view: MatchView
 @onready var _local_modes: Control = $Stage/LocalModes
 @onready var _wipe: Control = $Transition/InkWipe
 @onready var _carry: Control = $Transition/DialCarry
+@onready var _rotary_carry: Control = $Transition/RotaryCarry
 @onready var _title_buttons: Array[DialOption] = [_online, _local, _settings, _quit]
 @onready var _split_buttons: Array[DialOption] = [_classic, _greed, _back]
 
@@ -40,11 +44,32 @@ var _title_sockets := PackedVector2Array()
 var _stacked_rects: Array[Rect2] = []
 var _split_rects: Array[Rect2] = []
 var _match_transition := false
-var _match_mix := 0.0:
+var _setup_transition := false
+var _carried_dial: ModeDial
+var _online_transition := false
+var _online_pose_mix := 0.0:
 	set(value):
-		_match_mix = value
+		_online_pose_mix = value
+		_carry.queue_redraw()
+var _online_dissolve := 0.0:
+	set(value):
+		_online_dissolve = value
+		_update_carry_opacity()
+var _online_mix := 0.0:
+	set(value):
+		_online_mix = value
+		if _online_transition:
+			online_backdrop.handoff_blend = _online_blend()
+			_update_carry_opacity()
+			_rotary_carry.queue_redraw()
+var _dial_mix := 0.0:
+	set(value):
+		_dial_mix = value
 		if _match_transition:
-			match_view.set_entry_blend(_gameplay_opacity())
+			match_view.set_entry_blend(_destination_opacity())
+		elif _setup_transition:
+			setup_dial.self_modulate.a = _destination_opacity()
+		if _match_transition or _setup_transition:
 			_update_carry_opacity()
 			_carry.queue_redraw()
 var _split_layout := 0.0:
@@ -59,17 +84,18 @@ var _wipe_progress := 0.0:
 		_update_carry_opacity()
 
 func _ready() -> void:
-	_online.pressed.connect(_select.bind(_online, func() -> void: online_selected.emit()))
+	_online.pressed.connect(_select.bind(_online, func() -> void: online_selected.emit(), Transition.ONLINE))
 	_local.pressed.connect(_select.bind(_local, _show_local_modes.bind(true), Transition.KEEP_DIAL))
 	_settings.pressed.connect(_select.bind(_settings, func() -> void: settings_requested.emit(), Transition.STRIKE_ONLY))
-	_classic.pressed.connect(_select.bind(_classic, func() -> void: classic_selected.emit(), Transition.LEAVE))
-	_greed.pressed.connect(_select.bind(_greed, func() -> void: greed_selected.emit(), Transition.LEAVE))
+	_classic.pressed.connect(_select.bind(_classic, func() -> void: classic_selected.emit(), Transition.SETUP))
+	_greed.pressed.connect(_select.bind(_greed, func() -> void: greed_selected.emit(), Transition.SETUP))
 	_back.pressed.connect(_select.bind(_back, _show_local_modes.bind(false), Transition.KEEP_DIAL))
 	_quit.pressed.connect(_select.bind(_quit, get_tree().quit, Transition.STRIKE_ONLY))
 	resized.connect(_fit_stage)
 	visibility_changed.connect(_focus_default)
 	_wipe.draw.connect(_draw_wipe)
 	_carry.draw.connect(_draw_carried_dial)
+	_rotary_carry.draw.connect(_draw_carried_rotary)
 	set_process_input(false)
 	_fit_stage()
 	_prepare_layout()
@@ -90,6 +116,7 @@ func _fit_stage() -> void:
 	_stage.position = centered + Vector2(shift, 0.0)
 	_dial.visible_bounds = Rect2(-_stage.position / fit, size / fit)
 	_carry.queue_redraw()
+	_rotary_carry.queue_redraw()
 
 func _focus_default() -> void:
 	if is_visible_in_tree() and not _switching:
@@ -109,9 +136,15 @@ func _show_local_modes(show_modes: bool) -> void:
 	_options.visible = not show_modes
 	_local_modes.visible = show_modes
 	_heading.text = "选择本地模式" if show_modes else "选择模式"
-	(_classic if show_modes else _local).grab_focus()
+	if is_visible_in_tree():
+		(_classic if show_modes else _local).grab_focus()
 	for item in _active_items():
 		item.docked = false
+
+func reset_to_title() -> void:
+	_show_local_modes(false)
+	_split_layout = 0.0
+	_dial.return_home()
 
 func _active_items() -> Array[DialOption]:
 	if _local_modes.visible:
@@ -168,29 +201,23 @@ func _apply_layout(value: float) -> void:
 		sockets.append(_dial.hub_position() + Vector2.from_angle(angle) * ModeDial.STATION_RADIUS * _dial.face_scale())
 	_dial.set_sockets(sockets if value > 0.0 else _title_sockets)
 
-func _select(item: DialOption, enter: Callable, transition: Transition = Transition.LEAVE) -> void:
+func _select(item: DialOption, enter: Callable, transition: Transition) -> void:
 	if _switching:
 		return
-	_switching = true
-	set_process_input(true)
-	_wipe.show()
+	_begin_switch(_socket(item))
 	for choice in _active_items():
 		choice.docked = choice == item
 	item.latched = true
 
-	_cut_socket = _socket(item)
 	await _dial.strike(_cut_socket).finished
 
 	if transition != Transition.STRIKE_ONLY:
-		await _play_cut(enter, transition == Transition.START_MATCH and match_view != null)
+		await _play_cut(enter, transition, _dial)
 	else:
 		enter.call()
 
 	item.latched = false
-	_carry.hide()
-	_match_transition = false
-	_match_mix = 0.0
-	_wipe_progress = 0.0
+	_reset_cut()
 	if transition == Transition.STRIKE_ONLY:
 		_dial.settle_impact()
 		_dial.resume_idle()
@@ -202,41 +229,101 @@ func _select(item: DialOption, enter: Callable, transition: Transition = Transit
 			var target := 1.0 if _local_modes.visible else 0.0
 			split.tween_property(self, "_split_layout", target, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 			await split.finished
+	_end_switch()
+
+func is_switching() -> bool:
+	return _switching
+
+func play_setup_exit(socket: Vector2, enter: Callable, start_match: bool) -> void:
+	if _switching:
+		return
+	_begin_switch(socket)
+	await setup_dial.strike(socket).finished
+	var transition := Transition.START_MATCH if start_match else Transition.RETURN_FROM_SETUP
+	await _play_cut(enter, transition, setup_dial)
+	_reset_cut()
+	setup_dial.return_home()
+	_end_switch()
+	_focus_default()
+
+func _begin_switch(socket: Vector2) -> void:
+	_cut_socket = socket
+	_switching = true
+	set_process_input(true)
+	_wipe.show()
+
+func _reset_cut() -> void:
+	_carry.hide()
+	_rotary_carry.hide()
+	_carried_dial = null
+	_match_transition = false
+	_setup_transition = false
+	_online_transition = false
+	_dial_mix = 0.0
+	_online_mix = 0.0
+	_online_pose_mix = 0.0
+	_online_dissolve = 0.0
+	_wipe_progress = 0.0
+
+func _end_switch() -> void:
 	_wipe.hide()
 	set_process_input(false)
 	_switching = false
 
-func _play_cut(enter: Callable, start_match: bool) -> void:
-	_match_transition = start_match
-	_cut_axis = _dial.hub_position().direction_to(_cut_socket)
+func _play_cut(enter: Callable, transition: Transition, source: ModeDial) -> void:
+	_match_transition = transition == Transition.START_MATCH and match_view != null
+	_setup_transition = transition == Transition.SETUP and setup_dial != null
+	_online_transition = transition == Transition.ONLINE and online_backdrop != null
+	_cut_axis = source.hub_position().direction_to(_cut_socket)
+	_carried_dial = source
 	_carry.self_modulate.a = 0.0
-	_carry.show()
+	_carry.visible = transition != Transition.RETURN_FROM_SETUP
 	var cover := create_tween()
 	cover.tween_property(self, "_wipe_progress", 1.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await cover.finished
 
-	if start_match:
-		await _dial.spin_for_match(_carry.queue_redraw).finished
-		match_view.wheel.needle_angle = _dial.pointer_angle()
+	if _match_transition:
+		await source.spin_for_transition(_carry.queue_redraw).finished
+		match_view.wheel.needle_angle = source.pointer_angle()
 		match_view.set_entry_blend(0.0)
+	elif _setup_transition:
+		setup_dial.self_modulate.a = 0.0
+	elif _online_transition:
+		var pose := create_tween()
+		pose.tween_property(self, "_online_pose_mix", 1.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await pose.finished
+		_rotary_carry.show()
+		var spin := source.spin_for_transition(_carry.queue_redraw)
+		spin.parallel().tween_property(self, "_online_dissolve", 1.0, ModeDial.TRANSITION_SPIN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await spin.finished
+		online_backdrop.handoff_blend = 0.0
 
 	enter.call()
 	var reveal := create_tween()
 	reveal.tween_interval(0.023)
-	var reveal_time := 0.26 if start_match else 0.23
+	var carry_dial := _match_transition or _setup_transition
+	var reveal_time := 0.28 if _online_transition or carry_dial else 0.23
 	reveal.tween_property(self, "_wipe_progress", 2.0, reveal_time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if start_match:
-		reveal.parallel().tween_property(self, "_match_mix", 1.0, 0.41)
+	if carry_dial:
+		reveal.parallel().tween_property(self, "_dial_mix", 1.0, 0.41)
+	elif _online_transition:
+		reveal.parallel().tween_property(self, "_online_mix", 1.0, 0.50)
 	await reveal.finished
 
-func _gameplay_opacity() -> float:
-	return smoothstep(0.58, 1.0, _match_mix)
+func _destination_opacity() -> float:
+	return smoothstep(0.58, 1.0, _dial_mix)
+
+func _online_blend() -> float:
+	return smoothstep(0.66, 1.0, _online_mix)
 
 func _update_carry_opacity() -> void:
 	if not _carry.visible:
 		return
-	var incoming := smoothstep(0.72, 0.96, _wipe_progress)
-	var outgoing := _gameplay_opacity() if _match_transition else smoothstep(1.0, 1.52, _wipe_progress)
+	var incoming := smoothstep(0.82 if _match_transition else 0.72, 0.96, _wipe_progress)
+	var outgoing := _destination_opacity() if _match_transition or _setup_transition else smoothstep(1.0, 1.52, _wipe_progress)
+	if _online_transition:
+		outgoing = _online_dissolve
+		_rotary_carry.self_modulate.a = _online_dissolve * (1.0 - _online_blend())
 	_carry.self_modulate.a = incoming * (1.0 - outgoing)
 
 func _draw_wipe() -> void:
@@ -258,18 +345,46 @@ func _draw_wipe() -> void:
 	_wipe.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw_carried_dial() -> void:
+	if _online_transition:
+		_dial.draw_face(_carry, _online_disc_pose(_carry))
+		return
 	var scene_to_carry := _carry.get_global_transform_with_canvas().affine_inverse()
-	var pose := scene_to_carry * _dial.get_global_transform_with_canvas() * _dial.face_pose()
-	var angle := _dial.pointer_angle()
-	if _match_transition and _match_mix > 0.0:
+	var source := _carried_dial
+	var pose := scene_to_carry * source.get_global_transform_with_canvas() * source.face_pose()
+	var angle := source.pointer_angle()
+	var geometry := smoothstep(0.0, 0.58, _dial_mix)
+	if _match_transition and geometry > 0.0:
 		var wheel = match_view.wheel
 		var scale_to_table: float = wheel.table_radius() / (ModeDial.RIM + 9.0)
 		var table_pose := Transform2D(0.0, Vector2.ONE * scale_to_table, 0.0, wheel.table_center())
 		var target: Transform2D = scene_to_carry * wheel.get_global_transform_with_canvas() * table_pose
-		var geometry := smoothstep(0.0, 0.58, _match_mix)
 		pose = pose.interpolate_with(target, geometry)
 		angle = lerp_angle(angle, wheel.needle_angle, geometry)
-	_dial.draw_face(_carry, pose, angle)
+	elif _setup_transition and geometry > 0.0:
+		var target := scene_to_carry * setup_dial.get_global_transform_with_canvas() * setup_dial.face_pose()
+		pose = pose.interpolate_with(target, geometry)
+		angle = lerp_angle(angle, setup_dial.pointer_angle(), geometry)
+	source.draw_face(_carry, pose, angle)
+
+func _online_preview_center(extent: Vector2) -> Vector2:
+	return extent * Vector2(0.60, 0.51)
+
+func _preview_radius(extent: Vector2) -> float:
+	return minf(extent.x, extent.y) * 0.265
+
+func _online_disc_pose(canvas: Control) -> Transform2D:
+	var to_canvas := canvas.get_global_transform_with_canvas().affine_inverse()
+	var pose := to_canvas * _dial.get_global_transform_with_canvas() * _dial.face_pose()
+	var scale_factor := _preview_radius(canvas.size) / (ModeDial.RIM + 9.0)
+	var preview := Transform2D(0.0, Vector2.ONE * scale_factor, 0.0, _online_preview_center(canvas.size))
+	return pose.interpolate_with(preview, _online_pose_mix)
+
+func _draw_carried_rotary() -> void:
+	var to_overlay := _rotary_carry.get_global_transform_with_canvas().affine_inverse() * online_backdrop.get_global_transform_with_canvas()
+	var travel := smoothstep(0.0, 0.87, _online_mix)
+	var center := _online_preview_center(_rotary_carry.size).lerp(to_overlay * online_backdrop.dial_center(), travel)
+	var radius := lerpf(_preview_radius(_rotary_carry.size), online_backdrop.dial_radius() * to_overlay.x.length(), travel)
+	online_backdrop.draw_rotary(_rotary_carry, center, radius)
 
 func _draw_ink_band(left: float, right: float, cross_span: float, lean: float, color: Color) -> void:
 	var height := cross_span + 8.0

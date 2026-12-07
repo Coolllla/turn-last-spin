@@ -1,159 +1,107 @@
 extends Control
-## 本地对局独立设置页（#20）：复用 RoomSettingsPage 的斜切报刊风格，配置模式、人数与初始生命。
 
 signal start_requested(player_count: int, initial_lives: int, mode: int)
 signal back_requested
 
 const Rules = preload("res://scripts/core/game_rules.gd")
+const Ink = preload("res://scripts/ui/editorial_ink.gd")
 const SettingsBackdrop = preload("res://scripts/ui/settings_backdrop.gd")
 const CutRibbonButton = preload("res://scripts/ui/cut_ribbon_button.gd")
 const CutOptionStrip = preload("res://scripts/ui/cut_option_strip.gd")
+const ModeDial = preload("res://scripts/ui/mode_dial.gd")
+const DialOption = preload("res://scripts/ui/mode_dial_option.gd")
+const TABLE_ART = preload("res://assets/ui/hero_roundtable.png")
+const STAGE_SIZE := Vector2(1280, 820)
+const HUB := Vector2(845, 408)
+const STRIP_RADIUS := 285.0
+const STRIP_SIZE := Vector2(492, 68)
 
-var _mode: int = Rules.Mode.CLASSIC
-var _player_count: int = 4
-var _initial_lives: int = 1
+var dial: ModeDial
 
-var _classic_btn: Button
-var _greed_btn: Button
-var _count_strip: Control
-var _lives_strip: Control
-var _start_btn: Button
-var _back_btn: Button
+var _mode := Rules.Mode.CLASSIC
+var _player_count := 4
+var _initial_lives := 1
+var _stage: Control
+var _classic_btn: CutRibbonButton
+var _greed_btn: CutRibbonButton
+var _count_strip: CutOptionStrip
+var _lives_strip: CutOptionStrip
+var _start_btn: DialOption
+var _back_btn: DialOption
 var _anim: Tween
 
 func setup(mono_font: Font, subtitle_font: Font) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	visible = false
+	hide()
 
 	var backdrop := SettingsBackdrop.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 76)
-	margin.add_theme_constant_override("margin_top", 40)
-	margin.add_theme_constant_override("margin_right", 76)
-	margin.add_theme_constant_override("margin_bottom", 26)
-	add_child(margin)
+	_stage = Control.new()
+	_stage.name = "Stage"
+	_stage.size = STAGE_SIZE
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_stage)
+	resized.connect(_fit_stage)
+	_fit_stage()
 
-	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 14)
-	margin.add_child(layout)
+	dial = ModeDial.new()
+	dial.name = "Dial"
+	dial.size = STAGE_SIZE
+	dial.layout_mix = 1.0
+	dial.scale = Vector2.ONE * 0.69
+	dial.position = HUB - dial.hub_position() * dial.scale
+	dial.show_ink_field = false
+	dial.table_illustration = TABLE_ART
+	dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(dial)
 
-	var masthead := VBoxContainer.new()
-	masthead.add_theme_constant_override("separation", 2)
-	layout.add_child(masthead)
+	_add_label("本地对局配置", Vector2(78, 57), 53, Ink.INK)
+	_add_label("♦  LOCAL MATCH SETUP", Vector2(82, 131), 22, Ink.CRIMSON, subtitle_font)
+	_add_label("01  ♦  对局规则  /  GAME RULES", Vector2(82, 280), 12, Ink.PAPER_CARD, mono_font)
 
-	var headline := Label.new()
-	headline.text = "本地对局配置"
-	headline.add_theme_color_override("font_color", Color(0.0862745, 0.0823529, 0.0784314, 1.0))
-	headline.add_theme_font_size_override("font_size", 56)
-	masthead.add_child(headline)
+	_classic_btn = _add_button("经典模式", "CLASSIC",
+		"被指中即扣生命，归零离席；留到最后的代表获胜。",
+		Rect2(78, 298, 490, 100), CutRibbonButton.CutStyle.POINT_RIGHT, mono_font)
+	_classic_btn.pressed.connect(_select_mode.bind(Rules.Mode.CLASSIC))
+	_greed_btn = _add_button("贪婪模式", "GREED",
+		"攒满 1000r 筹码体面退场；被指中则筹码清零，席位保留。",
+		Rect2(78, 421, 490, 100), CutRibbonButton.CutStyle.POINT_RIGHT, mono_font)
+	_greed_btn.pressed.connect(_select_mode.bind(Rules.Mode.GREED))
 
-	var badge := Label.new()
-	badge.text = "♦  LOCAL MATCH SETUP"
-	badge.add_theme_color_override("font_color", Color(0.768627, 0.141176, 0.215686, 1.0))
-	if subtitle_font != null:
-		badge.add_theme_font_override("font", subtitle_font)
-	badge.add_theme_font_size_override("font_size", 22)
-	masthead.add_child(badge)
-
-	var band_gap := Control.new()
-	band_gap.custom_minimum_size = Vector2(0, 22)
-	band_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(band_gap)
-
-	var columns := HBoxContainer.new()
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 42)
-	layout.add_child(columns)
-
-	# 左列：对局模式
-	var left_col := VBoxContainer.new()
-	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.size_flags_stretch_ratio = 1.1
-	left_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	left_col.add_theme_constant_override("separation", 16)
-	columns.add_child(left_col)
-
-	left_col.add_child(_make_eyebrow("01  ♦  对局规则  /  GAME RULES", mono_font))
-
-	_classic_btn = _make_cut_button(mono_font, 0, "经典模式", "CLASSIC",
-		"被指中即扣生命，归零离席；留到最后的代表获胜。", 102.0)
-	_classic_btn.pressed.connect(func() -> void:
-		_mode = Rules.Mode.CLASSIC
-		_sync_ui())
-	left_col.add_child(_classic_btn)
-
-	_greed_btn = _make_cut_button(mono_font, 0, "贪婪模式", "GREED",
-		"攒满 1000r 筹码体面退场；被指中则筹码清零，席位保留。", 102.0)
-	_greed_btn.pressed.connect(func() -> void:
-		_mode = Rules.Mode.GREED
-		_sync_ui())
-	left_col.add_child(_greed_btn)
-
-	# 右列：人数与初始生命
-	var right_col := VBoxContainer.new()
-	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.size_flags_stretch_ratio = 0.95
-	right_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	right_col.add_theme_constant_override("separation", 16)
-	columns.add_child(right_col)
-
-	right_col.add_child(_make_eyebrow("02  ♦  人数与生命  /  SEATS & HP", mono_font))
-
-	_count_strip = CutOptionStrip.new()
-	_count_strip.custom_minimum_size = Vector2(0, 76)
+	_count_strip = _add_strip("代表人数", "PLAYERS", "点击左右箭头调整本局人数（2～12 人）", mono_font)
 	_count_strip.strip_mode = CutOptionStrip.StripMode.CYCLE_LIST
-	_count_strip.title_text = "代表人数"
-	_count_strip.english_tag = "PLAYERS"
-	_count_strip.detail = "点击左右箭头调整本局人数（2～12 人）"
-	_count_strip.mono_font = mono_font
-	if _count_strip.get_item_count() == 0:
-		for c in range(2, Rules.MAX_PLAYERS + 1):
-			_count_strip.add_item("%d 人局" % c, c)
-	_count_strip.select_by_id(_player_count)
-	_count_strip.item_selected.connect(func(item_id: int) -> void:
-		_player_count = clampi(item_id, 2, Rules.MAX_PLAYERS))
-	right_col.add_child(_count_strip)
+	_count_strip.curve_around(HUB, STRIP_RADIUS)
+	for count in range(2, Rules.MAX_PLAYERS + 1):
+		_count_strip.add_item("%d 人局" % count, count)
+	_count_strip.item_selected.connect(func(count: int) -> void:
+		_player_count = count)
 
-	_lives_strip = CutOptionStrip.new()
-	_lives_strip.custom_minimum_size = Vector2(0, 76)
+	_lives_strip = _add_strip("初始生命", "LIVES", "全员相同，仅经典模式生效", mono_font)
 	_lives_strip.strip_mode = CutOptionStrip.StripMode.STEP_PIPS
-	_lives_strip.title_text = "初始生命"
-	_lives_strip.english_tag = "LIVES"
-	_lives_strip.detail = "全员相同，仅经典模式生效"
 	_lives_strip.min_value = 1
 	_lives_strip.max_value = Rules.MAX_INITIAL_LIVES
-	_lives_strip.mono_font = mono_font
-	_lives_strip.value_changed.connect(func(v: int) -> void:
-		_initial_lives = clampi(v, 1, Rules.MAX_INITIAL_LIVES))
-	right_col.add_child(_lives_strip)
+	_lives_strip.curve_around(HUB, STRIP_RADIUS, true)
+	_lives_strip.value_changed.connect(func(lives: int) -> void:
+		_initial_lives = lives)
 
-	# 底部按钮栏
-	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	footer.add_theme_constant_override("separation", 24)
-	layout.add_child(footer)
-
-	_back_btn = _make_cut_button(mono_font, 2, "返回主菜单", "ESC", "", 58.0, 240.0)
-	_back_btn.pressed.connect(func() -> void: back_requested.emit())
-	footer.add_child(_back_btn)
-
-	_start_btn = _make_cut_button(mono_font, 0, "开始对局", "START", "", 58.0, 268.0)
-	_start_btn.selected = true
+	_start_btn = _add_dial_action("开始对局", "START", -20.0, mono_font)
+	_start_btn.latched = true
 	_start_btn.pressed.connect(func() -> void:
 		start_requested.emit(_player_count, _initial_lives, _mode))
-	footer.add_child(_start_btn)
+	_back_btn = _add_dial_action("返回主菜单", "ESC", 20.0, mono_font)
+	_back_btn.pressed.connect(func() -> void: back_requested.emit())
+	_start_btn.focus_neighbor_bottom = _start_btn.get_path_to(_back_btn)
+	_back_btn.focus_neighbor_top = _back_btn.get_path_to(_start_btn)
+	dial.set_sockets(PackedVector2Array([start_socket(), back_socket()]))
 
 	_sync_ui()
 
 func configure(player_count: int, initial_lives: int, mode: int) -> void:
 	_player_count = clampi(player_count, 2, Rules.MAX_PLAYERS)
 	_initial_lives = clampi(initial_lives, 1, Rules.MAX_INITIAL_LIVES)
-	_mode = mode
+	_mode = mode as Rules.Mode
 	_sync_ui()
 
 func play_enter() -> void:
@@ -161,48 +109,88 @@ func play_enter() -> void:
 		_anim.kill()
 	_anim = create_tween().set_parallel(true)
 	var items: Array[Control] = [_classic_btn, _greed_btn, _count_strip, _lives_strip, _back_btn, _start_btn]
-	for idx in range(items.size()):
-		var item := items[idx]
-		if item == null or not item.visible:
-			continue
+	for index in items.size():
+		var item := items[index]
 		item.modulate.a = 0.0
-		_anim.tween_property(item, "modulate:a", 1.0, 0.22).set_delay(float(idx) * 0.04)
-	if is_instance_valid(_start_btn):
-		_start_btn.grab_focus()
+		_anim.tween_property(item, "modulate:a", 1.0, 0.22).set_delay(float(index) * 0.04)
+	_start_btn.grab_focus()
+
+func start_socket() -> Vector2:
+	return _dial_socket(_start_btn)
+
+func back_socket() -> Vector2:
+	return _dial_socket(_back_btn)
+
+func _dial_socket(button: DialOption) -> Vector2:
+	return dial.get_transform().affine_inverse() * (button.get_transform() * button.socket_position())
+
+func _fit_stage() -> void:
+	var fit := minf(size.x / STAGE_SIZE.x, size.y / STAGE_SIZE.y)
+	if fit > 0.0:
+		_stage.scale = Vector2.ONE * fit
+		_stage.position = (size - STAGE_SIZE * fit) * 0.5
+
+func _select_mode(mode: Rules.Mode) -> void:
+	if _mode != mode:
+		_mode = mode
+		_sync_ui()
 
 func _sync_ui() -> void:
-	if _classic_btn == null:
-		return
-	var is_classic := _mode == Rules.Mode.CLASSIC
-	_classic_btn.selected = is_classic
-	_greed_btn.selected = not is_classic
-	if _count_strip.get_item_count() == 0:
-		for c in range(2, Rules.MAX_PLAYERS + 1):
-			_count_strip.add_item("%d 人局" % c, c)
+	var classic := _mode == Rules.Mode.CLASSIC
+	_classic_btn.selected = classic
+	_greed_btn.selected = not classic
 	_count_strip.select_by_id(_player_count)
 	_lives_strip.set_value_no_signal(_initial_lives)
-	_lives_strip.visible = is_classic
+	_lives_strip.visible = classic
+	var angle := deg_to_rad(194.0 if classic else 166.0)
+	var socket := dial.hub_position() + Vector2.from_angle(angle) * ModeDial.STATION_RADIUS * dial.face_scale()
+	dial.set_rest_socket(socket)
 
-func _make_eyebrow(text_str: String, mono_font: Font) -> Label:
-	var lbl := Label.new()
-	lbl.text = text_str
-	lbl.add_theme_color_override("font_color", Color(0.980392, 0.972549, 0.94902, 1.0))
-	if mono_font != null:
-		lbl.add_theme_font_override("font", mono_font)
-	lbl.add_theme_font_size_override("font_size", 12)
-	return lbl
+func _add_label(caption: String, at: Vector2, font_size: int, ink: Color, font: Font = null) -> void:
+	var label := Label.new()
+	label.text = caption
+	label.position = at
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", ink)
+	if font != null:
+		label.add_theme_font_override("font", font)
+	_stage.add_child(label)
 
-func _make_cut_button(mono_font: Font, cut_style: int, title: String, tag: String, detail_text: String, height: float, width: float = 0.0) -> Button:
-	var btn := CutRibbonButton.new()
-	btn.custom_minimum_size = Vector2(width, height)
-	btn.flat = true
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var empty := StyleBoxEmpty.new()
-	for s in ["normal", "pressed", "hover", "hover_pressed", "disabled", "focus"]:
-		btn.add_theme_stylebox_override(s, empty)
-	btn.cut_style = cut_style
-	btn.title_text = title
-	btn.english_tag = tag
-	btn.detail = detail_text
-	btn.mono_font = mono_font
-	return btn
+func _add_strip(title: String, tag: String, detail: String, mono_font: Font) -> CutOptionStrip:
+	var strip := CutOptionStrip.new()
+	strip.title_text = title
+	strip.accessibility_name = title
+	strip.english_tag = tag
+	strip.detail = detail
+	strip.mono_font = mono_font
+	strip.size = STRIP_SIZE
+	_stage.add_child(strip)
+	return strip
+
+func _add_dial_action(title: String, tag: String, angle: float, mono_font: Font) -> DialOption:
+	var button := DialOption.new()
+	button.title_text = title
+	button.english_tag = tag
+	button.mono_font = mono_font
+	button.dock = DialOption.Dock.LEFT
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.size = Vector2(214, 62)
+	button.pivot_offset = button.socket_position()
+	button.rotation = deg_to_rad(angle * 0.55)
+	button.position = HUB + Vector2.from_angle(deg_to_rad(angle)) * 220.0 - button.pivot_offset
+	_stage.add_child(button)
+	return button
+
+func _add_button(title: String, tag: String, detail: String, bounds: Rect2, style: CutRibbonButton.CutStyle,
+		mono_font: Font) -> CutRibbonButton:
+	var button := CutRibbonButton.new()
+	button.title_text = title
+	button.english_tag = tag
+	button.detail = detail
+	button.cut_style = style
+	button.mono_font = mono_font
+	button.position = bounds.position
+	button.size = bounds.size
+	_stage.add_child(button)
+	return button

@@ -17,7 +17,7 @@ const GameSettingsPage = preload("res://scripts/ui/game_settings_page.gd")
 @onready var game = $Session
 @onready var paper_bg = $Background
 @onready var mode_menu = $ModeMenu
-@onready var nickname_input: LineEdit = $ModeMenu/Stage/NicknameInput
+@onready var nickname_input: LineEdit = $ModeMenu/Stage/SignatureSheet/NicknameInput
 @onready var online_menu: Control = %OnlineMenu
 @onready var online_backdrop = %OnlineBackdrop
 @onready var online_top_utility: Control = $OnlineMenu/TopUtility
@@ -84,7 +84,7 @@ var auto_initial_lives: int = 1
 var auto_silent: bool = false
 var _copy_reset_timer: Timer
 var _tutorial_prompt: TutorialPrompt
-var _local_setup_page: Control
+var _local_setup_page: LocalSetupPage
 var _game_settings_page: Control
 var _leaving := false
 
@@ -103,6 +103,15 @@ func _ready() -> void:
 
 	match_view.game = game
 	mode_menu.match_view = match_view
+	mode_menu.online_backdrop = online_backdrop
+	online_backdrop.dialed.connect(_on_dial_action)
+	_bind_dial_option(host_button, &"connect")
+	_bind_dial_option(create_room_button, &"create")
+	_bind_dial_option(join_button, &"join")
+	_bind_dial_option(%DisconnectButton, &"disconnect")
+	_bind_dial_option(ready_button, &"ready")
+	_bind_dial_option(start_button, &"start")
+	_bind_dial_option(room_settings_button, &"settings")
 	match_view.allow_menu = not local_test
 	match_view.menu_requested.connect(_on_match_menu)
 	match_view.restart_requested.connect(_on_return)
@@ -126,6 +135,7 @@ func _ready() -> void:
 	add_child(_local_setup_page)
 	move_child(_local_setup_page, match_view.get_index())
 	_local_setup_page.setup(mono_font, subtitle_font)
+	mode_menu.setup_dial = _local_setup_page.dial
 	_local_setup_page.start_requested.connect(_on_local_setup_start)
 	_local_setup_page.back_requested.connect(_on_close_local_setup)
 
@@ -228,34 +238,37 @@ func _on_open_local_setup(mode: Rules.Mode) -> void:
 		_local_setup_page.play_enter()
 
 func _on_close_local_setup() -> void:
-	if not _local_setup_open:
+	if not _local_setup_open or mode_menu.is_switching():
 		return
 	if auto_smoke or transition_wipe == null:
-		_local_setup_open = false
-		_refresh()
+		_return_from_local_setup()
 		return
 	if transition_wipe.is_busy():
 		return
-	transition_wipe.play_cut(func() -> void:
-		_local_setup_open = false
-		_refresh(),
-		Vector2(0.885, -0.465))
+	mode_menu.play_setup_exit(_local_setup_page.back_socket(), _return_from_local_setup, false)
+
+func _return_from_local_setup() -> void:
+	mode_menu.reset_to_title()
+	_local_setup_open = false
+	_refresh()
 
 func _on_local_setup_start(player_count: int, initial_lives: int, mode: int) -> void:
+	if not _local_setup_open or mode_menu.is_switching():
+		return
+	if transition_wipe != null and transition_wipe.is_busy():
+		return
 	local_player_count = clampi(player_count, 2, Rules.MAX_PLAYERS)
 	local_initial_lives = clampi(initial_lives, 1, Rules.MAX_INITIAL_LIVES)
 	local_game_mode = mode as Rules.Mode
 	var begin_match := func() -> void:
 		_local_setup_open = false
 		mode_selected = true
-		match_view.set_entry_blend(1.0)
 		game.start_local_test(local_player_count, local_initial_lives, local_game_mode)
 	if auto_smoke or transition_wipe == null:
+		match_view.set_entry_blend(1.0)
 		begin_match.call()
 		return
-	if transition_wipe.is_busy():
-		return
-	transition_wipe.play_cut(begin_match, Vector2(-0.885, 0.465))
+	mode_menu.play_setup_exit(_local_setup_page.start_socket(), begin_match, true)
 
 func _on_open_game_settings() -> void:
 	_save_nickname()
@@ -365,7 +378,35 @@ func _notification(what: int) -> void:
 		get_tree().quit()
 
 func _on_connect_submitted(_text: String) -> void:
-	_on_host()
+	online_backdrop.dial(&"connect")
+
+func _bind_dial_option(button: Button, action: StringName) -> void:
+	button.pressed.connect(online_backdrop.dial.bind(action))
+	button.mouse_entered.connect(online_backdrop.preview.bind(action, true))
+	button.focus_entered.connect(online_backdrop.preview.bind(action, true))
+	button.mouse_exited.connect(func() -> void:
+		if not button.has_focus():
+			online_backdrop.preview(action, false))
+	button.focus_exited.connect(func() -> void:
+		if not button.is_hovered():
+			online_backdrop.preview(action, false))
+
+func _on_dial_action(action: StringName) -> void:
+	match action:
+		&"connect":
+			_on_host()
+		&"create":
+			_on_create_room()
+		&"join":
+			_on_join()
+		&"disconnect":
+			_on_disconnect()
+		&"ready":
+			_on_ready()
+		&"start":
+			_on_start()
+		&"settings":
+			_on_open_room_settings()
 
 func _on_host() -> void:
 	if game.phase == "offline":
@@ -378,7 +419,7 @@ func _on_create_room() -> void:
 		game.create_room()
 
 func _on_join_submitted(_text: String) -> void:
-	_on_join()
+	online_backdrop.dial(&"join")
 
 func _on_join() -> void:
 	if game.phase == "connected":
@@ -558,7 +599,7 @@ func _refresh() -> void:
 		network_hint.text = "正在自动连接服务器，请稍候…"
 	else:
 		connect_zone_tag.text = "♦  SERVER LINK  //  连接服务器"
-		network_hint.text = "点击下方按钮连接服务器，进入创建或加入房间界面。"
+		network_hint.text = "拨 01 接通专服，再选择创建房间或凭暗码入席。"
 
 	var next_stage: String = "lobby" if in_lobby else ("dispatch" if game.phase == "connected" else ("connect" if show_connect else ""))
 
@@ -580,6 +621,7 @@ func _refresh() -> void:
 
 	if in_lobby:
 		_refresh_lobby()
+	_sync_online_dial(show_online_menu)
 
 	# 联机菜单动态转场：入场铺开 / 黑底三阶段切换 / 联机大厅进入对局揭幕
 	if not auto_smoke:
@@ -605,6 +647,23 @@ func _refresh() -> void:
 		var final_phase: String = game.phase
 		print("TURN_SMOKE_FINAL peer=%d phase=%s" % [game.local_id(), final_phase])
 		get_tree().create_timer(0.8).timeout.connect(func() -> void: get_tree().quit(0 if final_phase == "ended" else 5))
+
+func _sync_online_dial(show_online_menu: bool) -> void:
+	var actions: Array[StringName] = []
+	if show_online_menu:
+		match game.phase:
+			"offline":
+				actions = [&"connect"]
+			"connected":
+				actions = [&"create", &"join", &"disconnect"]
+			"lobby":
+				var ready_action := &"" if ready_button.disabled else &"ready"
+				if game.am_host():
+					var start_action := &"" if start_button.disabled else &"start"
+					actions = [ready_action, start_action, &"settings"]
+				else:
+					actions = [ready_action, &"settings"]
+	online_backdrop.set_dial_actions(actions)
 
 func _stage_control(stage_name: String) -> Control:
 	match stage_name:

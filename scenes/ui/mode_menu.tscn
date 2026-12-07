@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://bydfp46p85f25" path="res://scripts/ui/mode_dial_option.gd" id="5_option"]
 [ext_resource type="FontVariation" uid="uid://ck4onpkxgjcch" path="res://ui/fonts/cjk_sans.tres" id="9_cjk_sans"]
 [ext_resource type="FontVariation" uid="uid://cic2bj5yy2mm3" path="res://ui/fonts/cjk_serif.tres" id="9_cjk_serif"]
+[ext_resource type="Script" uid="uid://10nvldowt6y3" path="res://scripts/ui/signature_sheet.gd" id="10_signature"]
 
 [sub_resource type="SystemFont" id="SubtitleSerif"]
 fallbacks = Array[Font]([ExtResource("9_cjk_serif")])
@@ -34,6 +35,20 @@ subpixel_positioning = 0
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ye7tm"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_t3img"]
+
+[sub_resource type="SystemFont" id="SignatureCjk"]
+fallbacks = Array[Font]([ExtResource("9_cjk_serif")])
+font_names = PackedStringArray("KaiTi", "Kaiti SC", "STKaiti")
+
+[sub_resource type="SystemFont" id="SignatureInk"]
+fallbacks = Array[Font]([SubResource("SignatureCjk")])
+font_names = PackedStringArray("Segoe Script", "Bradley Hand", "URW Chancery L")
+
+[sub_resource type="StyleBoxEmpty" id="SignatureInput"]
+content_margin_left = 4.0
+content_margin_top = 8.0
+content_margin_right = 4.0
+content_margin_bottom = 1.0
 
 [node name="ModeMenu" type="Control" unique_id=596854765]
 clip_contents = true
@@ -274,15 +289,52 @@ title_text = "返回主菜单"
 english_tag = "ESC"
 mono_font = SubResource("TypewriterMono")
 
-[node name="NicknameInput" type="LineEdit" parent="Stage"]
+[node name="SignatureSheet" type="Control" parent="Stage"]
 layout_mode = 0
-offset_left = 76.0
-offset_top = 752.0
-offset_right = 405.0
-offset_bottom = 796.0
+offset_left = 53.0
+offset_top = 623.0
+offset_right = 352.0
+offset_bottom = 772.0
+rotation = -0.05235988
+pivot_offset = Vector2(149.5, 74.5)
+mouse_filter = 2
+script = ExtResource("10_signature")
+
+[node name="Heading" type="Label" parent="Stage/SignatureSheet"]
+layout_mode = 0
+offset_left = 21.0
+offset_top = 9.0
+offset_right = 274.0
+offset_bottom = 43.0
+theme_override_fonts/font = ExtResource("9_cjk_serif")
+theme_override_font_sizes/font_size = 25
+text = "入席清单"
+
+[node name="NicknameInput" type="LineEdit" parent="Stage/SignatureSheet"]
+layout_mode = 0
+offset_left = 49.0
+offset_top = 55.0
+offset_right = 279.0
+offset_bottom = 102.0
+accessibility_name = "入席签名（昵称，可选）"
+theme_override_colors/font_placeholder_color = Color(0.435294, 0.403922, 0.356863, 1)
+theme_override_fonts/font = SubResource("SignatureInk")
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("SignatureInput")
+theme_override_styles/focus = SubResource("SignatureInput")
 max_length = 20
-placeholder_text = "输入你的昵称（可选）"
+placeholder_text = "填写昵称"
 tooltip_text = "显示名称，自动保存在本地"
+
+[node name="SignatureLabel" type="Label" parent="Stage/SignatureSheet"]
+layout_mode = 0
+offset_left = 53.0
+offset_top = 114.0
+offset_right = 274.0
+offset_bottom = 135.0
+theme_override_colors/font_color = Color(0.337255, 0.321569, 0.294118, 1)
+theme_override_font_sizes/font_size = 17
+text = "签名（可选）"
 
 [node name="Transition" type="CanvasLayer" parent="." unique_id=1162082526]
 layer = 10
@@ -295,6 +347,16 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="RotaryCarry" type="Control" parent="Transition"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="DialCarry" type="Control" parent="Transition" unique_id=495869208]
 visible = false

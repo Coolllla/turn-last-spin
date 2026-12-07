@@ -10,8 +10,11 @@ const CENTER_SCALE := 0.70
 const REST_ANGLE := -2.04
 const REST_LENGTH := 380.0
 const FACE_PAPER := Color("ece6d7")
+const TRANSITION_SPIN_TIME := 0.40
 
 @export var table_illustration: Texture2D
+
+var show_ink_field := true
 
 var visible_bounds := Rect2():
 	set(value):
@@ -29,6 +32,7 @@ var _direction := 1.0
 var _turning := false
 var _idle_clock := 0.0
 var _idle_sway := 0.0
+var _rest_needle := Vector2(REST_ANGLE, REST_LENGTH)
 var _sweep := 0.0:
 	set(value):
 		_sweep = value
@@ -81,21 +85,29 @@ func strike(socket: Vector2) -> Tween:
 	_motion.parallel().tween_property(self, "_trail", 0.09, 0.075)
 	return _motion
 
-func spin_for_match(refresh_overlay: Callable) -> Tween:
+func spin_for_transition(refresh_overlay: Callable) -> Tween:
+	_turning = true
+	_needle.x += _idle_sway
+	_idle_sway = 0.0
 	var start := _needle.x
-	_direction = 1.0
+	var travel := TAU * _direction
 	_hit_socket = Vector2.ZERO
 	_start_motion()
 	_motion.tween_method(func(progress: float) -> void:
-		_needle.x = start + TAU * progress
+		_needle.x = start + travel * progress
 		_trail = 0.92 * sin(PI * progress)
 		_impact = 1.0 - progress
 		_sweep = 1.0 - 0.72 * progress
-		refresh_overlay.call(), 0.0, 1.0, 0.40).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		refresh_overlay.call(), 0.0, 1.0, TRANSITION_SPIN_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	return _motion
 
 func pointer_angle() -> float:
 	return _needle.x + _idle_sway
+
+func set_rest_socket(socket: Vector2) -> void:
+	var offset := socket - hub_position()
+	_rest_needle = Vector2(offset.angle(), (offset.length() - 5.0) / face_scale())
+	return_home()
 
 func settle_impact() -> void:
 	_start_motion()
@@ -114,13 +126,13 @@ func return_home() -> void:
 		_finish_return()
 		return
 
-	var nearest_rest := _needle.x + angle_difference(_needle.x, REST_ANGLE)
+	var nearest_rest := _needle.x + angle_difference(_needle.x, _rest_needle.x)
 	settle_impact()
-	_motion.parallel().tween_property(self, "_needle", Vector2(nearest_rest, REST_LENGTH), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_motion.parallel().tween_property(self, "_needle", Vector2(nearest_rest, _rest_needle.y), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_motion.parallel().tween_callback(_finish_return).set_delay(0.24)
 
 func _finish_return() -> void:
-	_needle = Vector2(REST_ANGLE, REST_LENGTH)
+	_needle = _rest_needle
 	resume_idle()
 
 func resume_idle() -> void:
@@ -142,7 +154,8 @@ func face_pose() -> Transform2D:
 	return Transform2D(0.0, Vector2.ONE * face_scale(), 0.0, hub_position())
 
 func _draw() -> void:
-	_draw_ink_field()
+	if show_ink_field:
+		_draw_ink_field()
 	draw_face(self, face_pose())
 
 func draw_face(canvas: CanvasItem, pose: Transform2D, angle: float = INF) -> void:

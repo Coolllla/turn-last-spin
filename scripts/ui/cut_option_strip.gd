@@ -49,6 +49,8 @@ var _items: Array[Dictionary] = []
 var _selected_index: int = -1
 var _hovered: bool = false
 var _hover_zone: String = "" # "prev" / "next" / "pip_X" / ""
+var _arc_radius := 0.0
+var _arc_side := -1.0
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
@@ -63,6 +65,12 @@ func _ready() -> void:
 		queue_redraw())
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
+
+func curve_around(center: Vector2, radius: float, lower := false) -> void:
+	_arc_radius = radius
+	_arc_side = 1.0 if lower else -1.0
+	position = center + Vector2(0.0, _arc_side * radius) - size * 0.5
+	queue_redraw()
 
 func set_value_no_signal(v: int) -> void:
 	value = clampi(v, min_value, max_value)
@@ -159,6 +167,7 @@ func _pip_center(val: int) -> Vector2:
 	return Vector2(lerpf(span_left, span_right, t), size.y * 0.5)
 
 func _hit_zone(pos: Vector2) -> String:
+	pos = _unbend_point(pos)
 	if _prev_rect().grow(3.0).has_point(pos):
 		return "prev"
 	if _next_rect().grow(3.0).has_point(pos):
@@ -168,6 +177,44 @@ func _hit_zone(pos: Vector2) -> String:
 			if pos.distance_to(_pip_center(v)) <= 13.0:
 				return "pip_%d" % v
 	return ""
+
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(_unbend_point(point))
+
+func _arc_center() -> Vector2:
+	return size * 0.5 - Vector2(0.0, _arc_side * _arc_radius)
+
+func _bend_point(point: Vector2) -> Vector2:
+	if is_zero_approx(_arc_radius):
+		return point
+	var offset := point - size * 0.5
+	var angle := offset.x / _arc_radius
+	var radius := _arc_radius + offset.y * _arc_side
+	return _arc_center() + Vector2(sin(angle), _arc_side * cos(angle)) * radius
+
+func _unbend_point(point: Vector2) -> Vector2:
+	if is_zero_approx(_arc_radius):
+		return point
+	var offset := point - _arc_center()
+	var angle := atan2(offset.x, _arc_side * offset.y)
+	return size * 0.5 + Vector2(angle * _arc_radius, (offset.length() - _arc_radius) * _arc_side)
+
+func _tangent_at(x: float) -> float:
+	if is_zero_approx(_arc_radius):
+		return 0.0
+	return -_arc_side * (x - size.x * 0.5) / _arc_radius
+
+func _bend_outline(points: PackedVector2Array) -> PackedVector2Array:
+	if is_zero_approx(_arc_radius):
+		return points
+	var outline := PackedVector2Array()
+	for index in points.size():
+		var start := points[index]
+		var end := points[(index + 1) % points.size()]
+		var sections := maxi(1, ceili(absf(end.x - start.x) / 14.0))
+		for step in sections:
+			outline.append(_bend_point(start.lerp(end, float(step) / float(sections))))
+	return outline
 
 func _draw() -> void:
 	if size.x < 180.0 or size.y < 48.0:
@@ -180,10 +227,10 @@ func _draw() -> void:
 	var hot: bool = not Engine.is_editor_hint() and editable and (_hovered or has_focus())
 	var w: float = size.x
 	var h: float = size.y
-	var points := PackedVector2Array([
+	var points := _bend_outline(PackedVector2Array([
 		Vector2(10.0, 3.0), Vector2(w - 16.0, 0.0), Vector2(w, h * 0.5),
 		Vector2(w - 18.0, h - 2.0), Vector2(0.0, h)
-	])
+	]))
 
 	# 1. 硬墨投影 + 手裁纸条
 	var shadow := PackedVector2Array()
@@ -199,15 +246,20 @@ func _draw() -> void:
 	# 2. 左侧标题与说明
 	var start_x: float = 28.0
 	var compact: bool = detail.is_empty()
-	var title_y: float = (h * 0.5 + 7.0) if compact else 35.0
+	var title_y := h * 0.5 + 7.0 if compact else 35.0
+	var detail_y := 56.0
+	if _arc_radius > 0.0 and not compact:
+		title_y = minf(title_y, h * 0.46)
+		detail_y = minf(detail_y, h * 0.76)
 	var title_w: float = font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	draw_string(font, Vector2(start_x, title_y), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Ink.INK)
+	_draw_text_on_strip(font, title_text, Vector2(start_x, title_y), 21, Ink.INK)
 	if not english_tag.is_empty():
-		draw_string(mono, Vector2(start_x + title_w + 12.0, title_y - 1.0), english_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Ink.CRIMSON)
+		_draw_text_on_strip(mono, english_tag, Vector2(start_x + title_w + 12.0, title_y - 1.0), 11, Ink.CRIMSON)
 	if not compact:
-		draw_string(font, Vector2(start_x + 1.0, 56.0), detail, HORIZONTAL_ALIGNMENT_LEFT, w - 256.0, 12, Ink.INK_SOFT)
+		_draw_text_on_strip(font, detail, Vector2(start_x + 1.0, detail_y), 12, Ink.INK_SOFT, w - 256.0)
 	if hot:
-		draw_line(Vector2(start_x - 13.0, title_y - 16.0), Vector2(start_x - 16.0, title_y + 4.0), Ink.CRIMSON, 2.8, true)
+		draw_line(_bend_point(Vector2(start_x - 13.0, title_y - 16.0)),
+			_bend_point(Vector2(start_x - 16.0, title_y + 4.0)), Ink.CRIMSON, 2.8, true)
 
 	# 3. 右侧控件区
 	var prev_r: Rect2 = _prev_rect()
@@ -221,29 +273,31 @@ func _draw() -> void:
 
 	if strip_mode == StripMode.STEP_PIPS:
 		for v in range(min_value, max_value + 1):
-			var pc: Vector2 = _pip_center(v)
+			var pc := _pip_center(v)
+			draw_set_transform(_bend_point(pc), _tangent_at(pc.x))
 			var filled: bool = v <= value
 			var pip_hot: bool = editable and _hover_zone == ("pip_%d" % v)
 			var rx: float = 7.0 if pip_hot else 6.0
 			var ry: float = 9.5 if pip_hot else 8.2
 			if filled:
-				Ink.draw_diamond(self, pc, rx, ry, Ink.CRIMSON if editable else Color(Ink.CRIMSON, 0.6), true)
-				Ink.draw_diamond(self, pc, rx, ry, Ink.INK, false, 1.3)
+				Ink.draw_diamond(self, Vector2.ZERO, rx, ry, Ink.CRIMSON if editable else Color(Ink.CRIMSON, 0.6), true)
+				Ink.draw_diamond(self, Vector2.ZERO, rx, ry, Ink.INK, false, 1.3)
 			else:
-				Ink.draw_diamond(self, pc, rx, ry, Ink.INK if pip_hot else Color(Ink.INK, 0.35), false, 1.5)
+				Ink.draw_diamond(self, Vector2.ZERO, rx, ry, Ink.INK if pip_hot else Color(Ink.INK, 0.35), false, 1.5)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 	else:
 		var mid_x: float = (prev_r.end.x + next_r.position.x) * 0.5
 		var label_str: String = empty_text
 		if _selected_index >= 0 and _selected_index < _items.size():
 			label_str = str(_items[_selected_index]["label"])
-		Ink.draw_centered_text(self, font, label_str, Vector2(mid_x, h * 0.5 - 2.0), 17,
+		_draw_centered_on_strip(font, label_str, Vector2(mid_x, h * 0.5 - 2.0), 17,
 			Ink.INK if not _items.is_empty() else Ink.INK_SOFT)
 		if _items.size() > 1:
-			Ink.draw_centered_text(self, mono, "%d / %d" % [_selected_index + 1, _items.size()],
+			_draw_centered_on_strip(mono, "%d / %d" % [_selected_index + 1, _items.size()],
 				Vector2(mid_x, h * 0.5 + 15.0), 10, Ink.CRIMSON)
 
 	# 4. 右尖嵌套菱形铆点
-	var sock := Vector2(w - 13.0, h * 0.5)
+	var sock := _bend_point(Vector2(w - 13.0, h * 0.5))
 	Ink.draw_diamond(self, sock, 6.5, 6.5, Ink.CRIMSON if hot else Ink.INK)
 	Ink.draw_diamond(self, sock, 2.4, 2.4, Ink.PAPER_CARD)
 
@@ -251,11 +305,32 @@ func _draw_arrow_box(rect: Rect2, glyph: String, enabled: bool, is_hot: bool, mo
 	var bg: Color = Ink.CRIMSON if (enabled and is_hot) else (Ink.INK if enabled else Color(Ink.PAPER_TINT, 0.8))
 	var fg: Color = Ink.PAPER_CARD if enabled else Color(Ink.INK_SOFT, 0.45)
 	var slant: float = 3.0
-	var poly := PackedVector2Array([
+	var poly := _bend_outline(PackedVector2Array([
 		Vector2(rect.position.x + slant, rect.position.y),
 		Vector2(rect.end.x, rect.position.y),
 		Vector2(rect.end.x - slant, rect.end.y),
 		Vector2(rect.position.x, rect.end.y)
-	])
+	]))
 	draw_colored_polygon(poly, bg)
-	Ink.draw_centered_text(self, mono, glyph, rect.get_center() + Vector2(0.0, -1.0), 22, fg)
+	_draw_centered_on_strip(mono, glyph, rect.get_center() + Vector2(0.0, -1.0), 22, fg)
+
+func _draw_centered_on_strip(font: Font, label: String, center: Vector2, font_size: int, color: Color) -> void:
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+	_draw_text_on_strip(font, label, center + Vector2(-width * 0.5, baseline), font_size, color)
+
+func _draw_text_on_strip(font: Font, label: String, baseline: Vector2, font_size: int,
+		color: Color, width: float = -1.0) -> void:
+	if is_zero_approx(_arc_radius):
+		draw_string(font, baseline, label, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
+		return
+	var x := baseline.x
+	for index in label.length():
+		var advance := font.get_char_size(label.unicode_at(index), font_size).x
+		if width >= 0.0 and x + advance > baseline.x + width:
+			break
+		var middle := x + advance * 0.5
+		draw_set_transform(_bend_point(Vector2(middle, baseline.y)), _tangent_at(middle))
+		draw_string(font, Vector2(-advance * 0.5, 0.0), label[index], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+		x += advance
+	draw_set_transform_matrix(Transform2D.IDENTITY)
