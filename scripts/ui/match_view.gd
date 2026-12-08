@@ -66,8 +66,26 @@ var _animation: Tween
 var _announcement_animation: Tween
 var _tutorial_overlay: TutorialOverlay
 var _greed_ranking: GreedRankingOverlay
+var _last_countdown_sec: int = -1
+var _last_confirmed_count: int = 0
+var _counted_card_step: int = 0
+var _match_end_stinger_played: bool = false
+var _audio_match_id: int = -1
+
+func _audio() -> Node:
+	return get_node_or_null("/root/AudioManager")
+
+func _on_wheel_peg_crossed(speed_ratio: float) -> void:
+	var audio := _audio()
+	if audio != null:
+		audio.play_wheel_peg(speed_ratio)
 
 func _ready() -> void:
+	wheel.peg_crossed.connect(_on_wheel_peg_crossed)
+	primary_button.set_meta(&"audio_custom", true)
+	action_menu.plus_button.set_meta(&"audio_custom", true)
+	action_menu.minus_button.set_meta(&"audio_custom", true)
+	action_menu.confirm_button.set_meta(&"audio_custom", true)
 	reward.delivered.connect(_on_reward_delivered)
 	for count in range(2, Rules.MAX_PLAYERS + 1):
 		count_picker.add_item("%d 人" % count, count)
@@ -120,6 +138,13 @@ func present() -> void:
 			_phase_duration = maxf(1.0, game.phase_time_left())
 
 	var new_deal := phase == "choosing" and _round_key != round_key
+	var audio := _audio()
+	if audio != null:
+		if phase in ["round_intro", "choosing"] and _audio_match_id != game.match_id:
+			_audio_match_id = game.match_id
+			_match_end_stinger_played = false
+			audio.play_sfx(&"lobby_match_start")
+		_sync_match_audio_state(phase)
 	if phase == "round_intro" and (_last_phase != phase or _display_match_id != game.match_id):
 		_stop_animation()
 		wheel.clear_placements()
@@ -156,6 +181,7 @@ func present() -> void:
 		wheel.center_steps = "—"
 		wheel.queue_redraw()
 		_render_statistics()
+		_play_match_end_stinger()
 	elif phase in ["round_preview", "super_window"] and (phase != _last_phase or _round_key != round_key):
 		if _round_key != round_key:
 			_round_key = round_key
@@ -189,6 +215,16 @@ func present() -> void:
 
 	var show_confirmations: bool = phase == "choosing" or (_presenting_result and wheel.play_progress < 1.0 and wheel.center_caption == "准备翻牌")
 	wheel.confirmed_ids = game.committed_ids if show_confirmations else []
+	if phase == "choosing":
+		var confirmed_now: int = game.committed_ids.size()
+		var alive_now: Array = game.public.get("alive", [])
+		if confirmed_now > _last_confirmed_count and alive_now.size() >= 2 and confirmed_now >= alive_now.size():
+			var a_lock := _audio()
+			if a_lock != null:
+				a_lock.play_sfx(&"round_all_locked")
+		_last_confirmed_count = confirmed_now
+	else:
+		_last_confirmed_count = 0
 	_last_phase = phase
 	if not _presenting_result:
 		_render_hand()
@@ -256,6 +292,9 @@ func _present_reward() -> void:
 		reward.play(int(payout["gain"]), payout["result"], coins, game.local_id())
 
 func _on_reward_delivered(gain: int) -> void:
+	var audio := _audio()
+	if audio != null:
+		audio.play_sfx(&"greed_coin_payout")
 	_pending_gain -= gain
 	coins.set_amount(maxi(0, _wallet_balance - _pending_gain), true)
 	_present_reward()
@@ -275,7 +314,15 @@ func reset() -> void:
 	wheel.hit_defended = false
 	_round_key = ""
 	_display_match_id = -1
+	_audio_match_id = -1
+	_last_countdown_sec = -1
+	_last_confirmed_count = 0
+	_match_end_stinger_played = false
 	_last_phase = ""
+	var audio := _audio()
+	if audio != null:
+		audio.set_bgm_duck(false, 0.0, 0.3)
+		audio.set_bgm_muffled(false, 0.3)
 	_round_state = {}
 	_wheel_hidden_counts.clear()
 	_wheel_balances.clear()
@@ -346,15 +393,27 @@ func _show_wheel(result: Dictionary, preview: bool = false, correction: bool = f
 			wheel.center_steps = "%02d" % (wheel.start_index + 1)
 			wheel.queue_redraw())
 		_animation.tween_interval(presentation_timing.wheel_stop_hold)
+		_animation.tween_callback(func() -> void:
+			var audio := _audio()
+			if audio != null:
+				audio.play_card_deal_burst(mini(3, wheel.seats.size())))
 		_animation.tween_property(wheel, "deal_progress", 1.0, DEAL_SECONDS)
 	else:
 		var landing: int = int(result["target_index"])
 		var total: int = int(result["base_delta"]) if correction else 0
+		_counted_card_step = 0
+		var audio_start := _audio()
+		if audio_start != null:
+			audio_start.set_bgm_duck(true, -6.0, 0.25)
 		wheel.needle_angle = target + total * step
 		wheel.center_steps = "%+d" % total
 		if not correction:
 			wheel.play_progress = 0.0
 			_animation.tween_interval(presentation_timing.RESULT_CAMERA_LIFT_SECONDS)
+			_animation.tween_callback(func() -> void:
+				var audio := _audio()
+				if audio != null:
+					audio.play_sfx(&"reveal_start"))
 			_animation.tween_property(wheel, "play_progress", 1.0, presentation_timing.RESULT_REVEAL_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_animation.tween_callback(func() -> void: wheel.confirmed_ids = [])
 		for move in presentation_timing.result_moves(result, correction):
@@ -376,7 +435,8 @@ func _show_wheel(result: Dictionary, preview: bool = false, correction: bool = f
 			wheel.center_caption = "基础位移" if preview else "最终位移"
 			wheel.center_steps = "%+d" % delta
 			wheel.queue_redraw()
-			_update_status())
+			_update_status()
+			_play_wheel_landing_audio(result, preview))
 		_animation.tween_method(func(t: float) -> void:
 			wheel.number_scale = 1.0 + 0.24 * sin(PI * t)
 			wheel.queue_redraw(), 0.0, 1.0, presentation_timing.RESULT_NUMBER_PULSE_SECONDS)
@@ -386,6 +446,10 @@ func _show_wheel(result: Dictionary, preview: bool = false, correction: bool = f
 func _show_counted_card(peer_id: int, slot: int, amount: int) -> void:
 	wheel.counted_card = Vector2i(peer_id, slot)
 	wheel.center_caption = "本张 %+d" % amount
+	var audio := _audio()
+	if audio != null:
+		audio.play_reveal_card_count(_counted_card_step)
+	_counted_card_step += 1
 	_update_status()
 
 func _show_running_total(total: int) -> void:
@@ -408,13 +472,93 @@ func _show_base_result() -> void:
 func _on_wheel_animation_finished(result: Dictionary, preview: bool) -> void:
 	_initial_spin = false
 	_presenting_result = false
+	var audio := _audio()
+	if audio != null and game.phase != "ended":
+		audio.set_bgm_duck(false, 0.0, 0.7)
 	if not result.is_empty():
 		_update_wheel_seats(result)
 		_render_statistics()
 		_render_hand()
 		if not preview:
 			_sync_wallet(true)
+			if game.phase == "ended":
+				_play_match_end_stinger()
 	_refresh_controls()
+
+func _play_wheel_landing_audio(result: Dictionary, preview: bool) -> void:
+	var audio := _audio()
+	if audio == null:
+		return
+	audio.play_sfx(&"wheel_stop_lock")
+	if preview:
+		return
+	if bool(result.get("defended", false)):
+		audio.play_sfx(&"special_defense_block")
+		return
+	if _is_target_eliminated(result):
+		audio.set_bgm_duck(true, -10.0, 0.12)
+		audio.play_sfx(&"impact_eliminated")
+		audio.play_stinger(&"elimination", -10.0)
+	else:
+		audio.play_sfx(&"impact_hp_loss")
+
+func _is_target_eliminated(result: Dictionary) -> bool:
+	var elim_id: int = int(result.get("eliminated", 0))
+	if elim_id > 0:
+		return true
+	var target_id: int = int(result.get("target_id", 0))
+	if target_id <= 0:
+		var landing: int = int(result.get("target_index", -1))
+		var alive_before: Array = _round_state.get("alive", [])
+		if landing >= 0 and landing < alive_before.size():
+			target_id = int(alive_before[landing])
+	if target_id > 0 and game.game_mode == Rules.Mode.CLASSIC:
+		var lives_map: Dictionary = game.public.get("lives", {})
+		if lives_map.has(target_id) and int(lives_map[target_id]) <= 0:
+			return true
+	return false
+
+func _play_match_end_stinger() -> void:
+	if _match_end_stinger_played:
+		return
+	_match_end_stinger_played = true
+	var audio := _audio()
+	if audio == null:
+		return
+	var local_won: bool = false
+	var winner: int = int(game.last_result.get("winner", 0))
+	if winner == game.local_id():
+		local_won = true
+	else:
+		var ranking: Array = game.public.get("ranking", [])
+		if not ranking.is_empty() and int(ranking[0]) == game.local_id():
+			local_won = true
+	audio.play_stinger(&"victory" if local_won else &"defeat", -8.0)
+
+func _sync_match_audio_state(phase: String) -> void:
+	var audio := _audio()
+	if audio == null:
+		return
+	if phase in ["round_intro", "choosing", "round_preview", "super_window", "result"]:
+		var alive: Array = game.public.get("alive", [])
+		var total_players: int = maxi(game.members.size(), alive.size())
+		var round_num: int = int(game.public.get("round", 0))
+		var is_endgame: bool = false
+		if total_players >= 4 and alive.size() > 0 and alive.size() <= 2:
+			is_endgame = true
+		elif game.game_mode == Rules.Mode.CLASSIC and round_num >= 3 and alive.size() >= 2:
+			var lives_map: Dictionary = game.public.get("lives", {})
+			var all_one_hp: bool = not lives_map.is_empty()
+			for pid_var in alive:
+				if int(lives_map.get(pid_var, 2)) > 1:
+					all_one_hp = false
+					break
+			is_endgame = all_one_hp
+		audio.play_bgm(&"endgame" if is_endgame else &"match", 1.1)
+		var spectating: bool = not alive.is_empty() and not alive.has(game.local_id())
+		audio.set_bgm_muffled(spectating, 0.5)
+	elif phase in ["ended", "aborted"]:
+		audio.set_bgm_muffled(false, 0.4)
 
 func _on_shop_view_changed(amount: float) -> void:
 	if amount > 0.0:
@@ -625,6 +769,7 @@ func _render_hand() -> void:
 		else:
 			button.quantity = int(card["quantity"])
 			button.name = "SpecialCard_%s" % button.kind
+		button.set_meta(&"audio_custom", true)
 		button.pressed.connect(_open_card_menu.bind(button))
 		hand_fan.add_child(button)
 
@@ -760,6 +905,19 @@ func _update_status() -> void:
 	round_label.countdown_seconds = secs
 	round_label.countdown_ratio = ratio
 
+	if show_clock and secs >= 0:
+		if secs != _last_countdown_sec:
+			var audio := _audio()
+			if audio != null:
+				if secs >= 6 and secs <= 10 and _last_countdown_sec > secs:
+					audio.play_sfx(&"timer_tick_soft")
+				elif secs >= 1 and secs <= 5:
+					var urgency_pitch: float = lerpf(1.0, 1.14, float(5 - secs) / 4.0)
+					audio.play_sfx(&"timer_tick_urgent", 0.0, urgency_pitch)
+			_last_countdown_sec = secs
+	else:
+		_last_countdown_sec = -1
+
 	var caption := ""
 	var urgent := false
 
@@ -832,6 +990,9 @@ func _process(_delta: float) -> void:
 func _open_card_menu(button: Button) -> void:
 	if button.disabled:
 		return
+	var audio := _audio()
+	if audio != null:
+		audio.play_sfx(&"card_select")
 	_selected_card = button
 	hand_fan.pin(button)
 	var kind: String = str(button.get("kind"))
@@ -844,9 +1005,13 @@ func _open_card_menu(button: Button) -> void:
 		"super":
 			action_menu.set_super_card()
 		_:
+			var card_val: int = int(button.get("value"))
+			if audio != null:
+				audio.play_sfx(&"card_dir_plus" if card_val >= 0 else &"card_dir_minus")
+				audio.play_sfx(&"action_lock")
 			_place_selected_on_table(0)
 			_close_card_menu()
-			game.submit_action({"type": "play", "card_id": button.get("card_id"), "sign": button.get("value")})
+			game.submit_action({"type": "play", "card_id": button.get("card_id"), "sign": card_val})
 			return
 
 	var top: Vector2 = button.get_global_transform() * Vector2(button.size.x * 0.5, 0.0)
@@ -874,11 +1039,16 @@ func _play_selected(direction: int, points: int) -> void:
 		return
 	var action: Dictionary
 	var kind: String = str(_selected_card.get("kind"))
+	var audio := _audio()
 	match kind:
 		"super":
 			if not game.can_use_super():
 				_close_card_menu()
 				return
+			if audio != null:
+				audio.play_sfx(&"card_dir_plus" if direction >= 0 else &"card_dir_minus")
+				audio.play_sfx(&"special_card_trigger")
+				audio.play_sfx(&"action_lock")
 			_place_selected_on_table(1)
 			_close_card_menu()
 			var cards: Dictionary = wheel.table_cards.duplicate(true)
@@ -890,6 +1060,10 @@ func _play_selected(direction: int, points: int) -> void:
 			action = {"type": "change", "value": points, "sign": direction}
 		_:
 			return
+	if audio != null:
+		audio.play_sfx(&"card_dir_plus" if direction >= 0 else &"card_dir_minus")
+		audio.play_sfx(&"special_card_trigger")
+		audio.play_sfx(&"action_lock")
 	_place_selected_on_table(0)
 	_close_card_menu()
 	game.submit_action(action)
@@ -899,6 +1073,10 @@ func _use_selected_special() -> void:
 		return
 	var kind: String = str(_selected_card.get("kind"))
 	if kind == "defense":
+		var audio := _audio()
+		if audio != null:
+			audio.play_sfx(&"special_card_trigger")
+			audio.play_sfx(&"action_lock")
 		_place_selected_on_table(0)
 		_close_card_menu()
 		game.submit_action({"type": kind})
@@ -911,9 +1089,14 @@ func _on_primary() -> void:
 	if primary_button.disabled:
 		return
 	_close_card_menu()
+	var audio := _audio()
 	if game.phase == "choosing":
+		if audio != null:
+			audio.play_sfx(&"action_pass")
 		game.submit_action({"type": "pass"})
 	elif game.phase in ["ended", "aborted"]:
+		if audio != null:
+			audio.play_sfx(&"ui_return_lobby")
 		restart_requested.emit()
 
 func _on_player_count_selected(index: int) -> void:

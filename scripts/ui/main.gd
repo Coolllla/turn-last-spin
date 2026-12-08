@@ -72,6 +72,9 @@ var _local_setup_open: bool = false
 var _game_settings_open: bool = false
 var _was_online_visible: bool = false
 var _was_in_match: bool = false
+var _was_in_lobby: bool = false
+var _prev_lobby_member_count: int = 0
+var _prev_status_msg: String = ""
 var _active_online_stage: String = ""
 var _auto_connect_pending: bool = false
 var _online_anim: Tween
@@ -111,6 +114,7 @@ func _ready() -> void:
 	_bind_dial_option(join_button, &"join")
 	_bind_dial_option(%DisconnectButton, &"disconnect")
 	_bind_dial_option(ready_button, &"ready")
+	ready_button.set_meta(&"audio_custom", true)
 	_bind_dial_option(start_button, &"start")
 	_bind_dial_option(room_settings_button, &"settings")
 	match_view.allow_menu = not local_test
@@ -169,6 +173,9 @@ func _ready() -> void:
 	if auto_smoke:
 		game.connect_server("127.0.0.1", 24680)
 	else:
+		var audio := get_node_or_null("/root/AudioManager")
+		if audio != null:
+			audio.play_bgm(&"lobby", 0.9)
 		if DisplayServer.get_name() != "headless":
 			var splash := StartupSplash.new()
 			add_child(splash)
@@ -434,6 +441,9 @@ func _on_join() -> void:
 		var code := room_code_input.text.strip_edges().to_upper()
 		if code.is_empty():
 			message_label.text = "请先输入 6 位房间暗码。"
+			var audio := get_node_or_null("/root/AudioManager")
+			if audio != null:
+				audio.play_sfx(&"ui_error")
 			room_code_input.grab_focus()
 			return
 		game.join_room(code)
@@ -513,7 +523,11 @@ func _on_leave_room() -> void:
 	game.leave_room()
 
 func _on_ready() -> void:
-	game.set_ready(not game.is_ready())
+	var next_ready: bool = not game.is_ready()
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx(&"lobby_ready" if next_ready else &"lobby_unready")
+	game.set_ready(next_ready)
 
 func _on_start() -> void:
 	game.request_start()
@@ -592,6 +606,29 @@ func _refresh() -> void:
 			peer_meta.text = "ID #%d" % game.local_id()
 
 	message_label.text = game.status
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		if game.status != _prev_status_msg:
+			_prev_status_msg = game.status
+			if not game.status.is_empty():
+				for err_kw in ["失败", "错误", "断开", "无法", "已满", "无效", "拒绝", "超时", "未找到"]:
+					if game.status.contains(err_kw):
+						audio.play_sfx(&"ui_error")
+						break
+		if not in_match:
+			audio.set_bgm_muffled(false, 0.4)
+			audio.set_bgm_duck(false, 0.0, 0.4)
+			if not auto_smoke:
+				audio.play_bgm(&"lobby", 1.1)
+		if in_lobby and not _was_in_lobby:
+			if prev_in_match:
+				audio.play_sfx(&"ui_return_lobby")
+			else:
+				audio.play_sfx(&"lobby_room_create")
+		elif in_lobby and _was_in_lobby and game.members.size() > _prev_lobby_member_count:
+			audio.play_sfx(&"lobby_player_join")
+	_was_in_lobby = in_lobby
+	_prev_lobby_member_count = game.members.size() if in_lobby else 0
 
 	# 选择联机模式后自动连接服务器；不再显示手动地址输入框，离线时直接提供「连接服务器」按钮。
 	var auto_connecting: bool = _auto_connect_pending and game.phase == "connecting"

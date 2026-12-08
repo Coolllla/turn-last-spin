@@ -4,6 +4,8 @@ extends Control
 ## 贴合卡面 / Loading Logo / 游戏 Logo 的炭黑剪纸几何、暗漆红枯笔双轨折线与鎏金飞白语言，
 ## 并为「经典模式（冷战裁决仪）」与「贪婪模式（暗市金库盘）」提供鲜明的材质、配色与仪表区分。
 
+signal peg_crossed(speed_ratio: float)
+
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
 const CardArt = preload("res://scripts/ui/card_art.gd")
 const Rules = preload("res://scripts/core/game_rules.gd")
@@ -72,9 +74,26 @@ var countdown_ratio: float = 0.0:
 var needle_angle: float = PI * 0.5:
 	set(value):
 		var delta_ang: float = value - needle_angle
-		if absf(delta_ang) > 0.002 and absf(delta_ang) < 2.2:
+		var abs_delta: float = absf(delta_ang)
+		if abs_delta > 0.002 and abs_delta < 2.2:
 			_spin_dir = 1.0 if delta_ang >= 0.0 else -1.0
-			_spin_trail = clampf(_spin_trail + absf(delta_ang) * 2.4, 0.0, 1.0)
+			_spin_trail = clampf(_spin_trail + abs_delta * 2.4, 0.0, 1.0)
+			if not Engine.is_editor_hint() and seats.size() >= 2:
+				var step: float = TAU / float(seats.size())
+				var sector: int = floori((value - PI * 0.5 + step * 0.5) / step)
+				if _last_peg_sector != -99999 and sector != _last_peg_sector:
+					var now_ms: int = Time.get_ticks_msec()
+					var dt_s: float = maxf(0.012, float(now_ms - _last_angle_msec) / 1000.0)
+					var speed_ratio: float = clampf((abs_delta / dt_s) / 9.5, 0.0, 1.0)
+					peg_crossed.emit(speed_ratio)
+				_last_peg_sector = sector
+				_last_angle_msec = Time.get_ticks_msec()
+		elif abs_delta >= 2.2:
+			if seats.size() >= 2:
+				var step_reset: float = TAU / float(seats.size())
+				_last_peg_sector = floori((value - PI * 0.5 + step_reset * 0.5) / step_reset)
+			else:
+				_last_peg_sector = -99999
 		needle_angle = value
 		queue_redraw()
 var deal_progress: float = 1.0:
@@ -112,6 +131,8 @@ var _boil_timer: float = 0.0
 var _boil_frame: int = 0
 var _spin_trail: float = 0.0
 var _spin_dir: float = 1.0
+var _last_peg_sector: int = -99999
+var _last_angle_msec: int = 0
 var _ui_font: Font
 
 @export var display_font: Font

@@ -14,6 +14,8 @@ var _nickname_input: LineEdit
 var _nickname_hint: Label
 var _display_strip: Control
 var _volume_strip: Control
+var _music_strip: Control
+var _sfx_strip: Control
 var _back_btn: Button
 var _anim: Tween
 
@@ -137,16 +139,40 @@ func setup(mono_font: Font, subtitle_font: Font, input_normal: StyleBox, input_f
 	right_col.add_child(_display_strip)
 
 	_volume_strip = CutOptionStrip.new()
-	_volume_strip.custom_minimum_size = Vector2(0, 76)
+	_volume_strip.custom_minimum_size = Vector2(0, 68)
 	_volume_strip.strip_mode = CutOptionStrip.StripMode.STEP_PIPS
 	_volume_strip.title_text = "主音量"
-	_volume_strip.english_tag = "VOLUME"
-	_volume_strip.detail = "调整全局音量档位（1～5）"
-	_volume_strip.min_value = 1
+	_volume_strip.english_tag = "MASTER"
+	_volume_strip.detail = "调整全局音量档位（0 静音～5）"
+	_volume_strip.min_value = 0
 	_volume_strip.max_value = 5
 	_volume_strip.mono_font = mono_font
 	_volume_strip.value_changed.connect(_on_volume_changed)
 	right_col.add_child(_volume_strip)
+
+	_music_strip = CutOptionStrip.new()
+	_music_strip.custom_minimum_size = Vector2(0, 68)
+	_music_strip.strip_mode = CutOptionStrip.StripMode.STEP_PIPS
+	_music_strip.title_text = "背景音乐"
+	_music_strip.english_tag = "BGM"
+	_music_strip.detail = "调整音乐与结算重音音量（0 静音～5）"
+	_music_strip.min_value = 0
+	_music_strip.max_value = 5
+	_music_strip.mono_font = mono_font
+	_music_strip.value_changed.connect(_on_music_changed)
+	right_col.add_child(_music_strip)
+
+	_sfx_strip = CutOptionStrip.new()
+	_sfx_strip.custom_minimum_size = Vector2(0, 68)
+	_sfx_strip.strip_mode = CutOptionStrip.StripMode.STEP_PIPS
+	_sfx_strip.title_text = "牌桌音效"
+	_sfx_strip.english_tag = "SFX"
+	_sfx_strip.detail = "调整纸牌、轮盘与界面音效（0 静音～5）"
+	_sfx_strip.min_value = 0
+	_sfx_strip.max_value = 5
+	_sfx_strip.mono_font = mono_font
+	_sfx_strip.value_changed.connect(_on_sfx_changed)
+	right_col.add_child(_sfx_strip)
 
 	# 底部返回
 	var footer := HBoxContainer.new()
@@ -171,11 +197,16 @@ func sync_state(current_nickname: String) -> void:
 			_display_strip.add_item("窗口模式", 0)
 			_display_strip.add_item("全屏模式", 1)
 		_display_strip.select_by_id(1 if is_full else 0)
+	var audio := get_node_or_null("/root/AudioManager")
 	if _volume_strip != null:
-		var db := AudioServer.get_bus_volume_db(0)
-		var linear := clampf(db_to_linear(db), 0.0, 1.0)
-		var level := clampi(roundi(linear * 5.0), 1, 5)
-		_volume_strip.set_value_no_signal(level)
+		var m_level: int = audio.get_master_level() if audio != null else 5
+		_volume_strip.set_value_no_signal(m_level)
+	if _music_strip != null:
+		var bgm_level: int = audio.get_music_level() if audio != null else 4
+		_music_strip.set_value_no_signal(bgm_level)
+	if _sfx_strip != null:
+		var sfx_level: int = audio.get_sfx_level() if audio != null else 5
+		_sfx_strip.set_value_no_signal(sfx_level)
 
 func show_nickname_error(message: String) -> void:
 	if _nickname_hint != null:
@@ -185,7 +216,7 @@ func play_enter() -> void:
 	if is_instance_valid(_anim):
 		_anim.kill()
 	_anim = create_tween().set_parallel(true)
-	var items: Array[Control] = [_tutorial_btn, _display_strip, _volume_strip, _back_btn]
+	var items: Array[Control] = [_tutorial_btn, _display_strip, _volume_strip, _music_strip, _sfx_strip, _back_btn]
 	for idx in range(items.size()):
 		var item := items[idx]
 		if item == null:
@@ -209,9 +240,27 @@ func _on_display_selected(item_id: int) -> void:
 		win.mode = Window.MODE_WINDOWED
 
 func _on_volume_changed(level: int) -> void:
-	var linear := clampf(float(level) / 5.0, 0.1, 1.0)
-	AudioServer.set_bus_mute(0, false)
-	AudioServer.set_bus_volume_db(0, linear_to_db(linear))
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.set_master_level(level)
+		audio.play_sfx(&"ui_click")
+	else:
+		var linear := clampf(float(level) / 5.0, 0.0, 1.0)
+		AudioServer.set_bus_mute(0, level <= 0)
+		if level > 0:
+			AudioServer.set_bus_volume_db(0, linear_to_db(linear))
+
+func _on_music_changed(level: int) -> void:
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.set_music_level(level)
+		audio.play_sfx(&"ui_click")
+
+func _on_sfx_changed(level: int) -> void:
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.set_sfx_level(level)
+		audio.play_sfx(&"card_select")
 
 func _make_eyebrow(text_str: String, mono_font: Font) -> Label:
 	var lbl := Label.new()

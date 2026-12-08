@@ -13,9 +13,13 @@ config_version=5
 config/name="TURN: Last Spin"
 run/main_scene="res://scenes/bootstrap.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://assets/ui/app_icon.png"
 boot_splash/bg_color=Color(1, 1, 1, 1)
 boot_splash/show_image=false
+config/icon="res://assets/ui/app_icon.png"
+
+[autoload]
+
+AudioManager="*res://scripts/core/audio_manager.gd"
 
 [display]
 
