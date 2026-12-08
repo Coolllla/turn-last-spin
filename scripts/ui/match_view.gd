@@ -991,24 +991,27 @@ func _open_card_menu(button: Button) -> void:
 	if button.disabled:
 		return
 	var audio := _audio()
-	if audio != null:
-		audio.play_sfx(&"card_select")
 	_selected_card = button
 	hand_fan.pin(button)
 	var kind: String = str(button.get("kind"))
 	match kind:
 		"change":
+			if audio != null:
+				audio.play_sfx(&"card_select")
 			action_menu.set_change_range((game.public.get("alive", []) as Array).size())
 		"defense":
+			if audio != null:
+				audio.play_sfx(&"card_select")
 			action_menu.set_special_card(HandCard.SPECIAL_NAMES["defense"],
 				"命中时保住筹码，本轮无收益。" if game.game_mode == Rules.Mode.GREED else "保住最后 1 点生命，本轮无收益。")
 		"super":
+			if audio != null:
+				audio.play_sfx(&"card_select")
 			action_menu.set_super_card()
 		_:
 			var card_val: int = int(button.get("value"))
 			if audio != null:
-				audio.play_sfx(&"card_dir_plus" if card_val >= 0 else &"card_dir_minus")
-				audio.play_sfx(&"action_lock")
+				audio.play_card_play(card_val >= 0, 0.19)
 			_place_selected_on_table(0)
 			_close_card_menu()
 			game.submit_action({"type": "play", "card_id": button.get("card_id"), "sign": card_val})
@@ -1046,9 +1049,7 @@ func _play_selected(direction: int, points: int) -> void:
 				_close_card_menu()
 				return
 			if audio != null:
-				audio.play_sfx(&"card_dir_plus" if direction >= 0 else &"card_dir_minus")
-				audio.play_sfx(&"special_card_trigger")
-				audio.play_sfx(&"action_lock")
+				audio.play_special_card_play(0.20)
 			_place_selected_on_table(1)
 			_close_card_menu()
 			var cards: Dictionary = wheel.table_cards.duplicate(true)
@@ -1061,9 +1062,7 @@ func _play_selected(direction: int, points: int) -> void:
 		_:
 			return
 	if audio != null:
-		audio.play_sfx(&"card_dir_plus" if direction >= 0 else &"card_dir_minus")
-		audio.play_sfx(&"special_card_trigger")
-		audio.play_sfx(&"action_lock")
+		audio.play_special_card_play(0.20)
 	_place_selected_on_table(0)
 	_close_card_menu()
 	game.submit_action(action)
@@ -1075,8 +1074,7 @@ func _use_selected_special() -> void:
 	if kind == "defense":
 		var audio := _audio()
 		if audio != null:
-			audio.play_sfx(&"special_card_trigger")
-			audio.play_sfx(&"action_lock")
+			audio.play_special_card_play(0.20)
 		_place_selected_on_table(0)
 		_close_card_menu()
 		game.submit_action({"type": kind})

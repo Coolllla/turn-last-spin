@@ -1,6 +1,8 @@
 extends Control
 ## 机械凭单滚轮窗口（纯黑手绘墨框 + 象牙底）
 
+signal step_ticked(progress_ratio: float)
+
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
 
 @export var number_size: int = 26
@@ -9,11 +11,29 @@ const Ink = preload("res://scripts/ui/editorial_ink.gd")
 
 var progress: float = 0.0:
 	set(value):
+		var prev_progress: float = progress
 		progress = value
+		if value > prev_progress and not _tracks.is_empty():
+			var ticked: bool = false
+			for i in range(_tracks.size()):
+				var track: PackedStringArray = _tracks[i]
+				if track.size() <= 1:
+					continue
+				var stagger: float = 0.25 * float(i) / float(maxi(1, _tracks.size() - 1))
+				var start := stagger * 0.32
+				var stop := 1.0 if _tracks.size() == 1 else 0.75 + stagger
+				var travel := clampf(inverse_lerp(start, stop, value), 0.0, 1.0)
+				var idx := floori((1.0 - pow(1.0 - travel, 2.4)) * float(track.size() - 1))
+				if i < _last_indices.size() and idx != _last_indices[i]:
+					_last_indices[i] = idx
+					ticked = true
+			if ticked:
+				step_ticked.emit(value)
 		if is_instance_valid(_surface):
 			_surface.queue_redraw()
 
 var _tracks: Array[PackedStringArray] = []
+var _last_indices: PackedInt32Array = PackedInt32Array()
 var _surface: Control
 
 func _ready() -> void:
@@ -36,6 +56,9 @@ func _ready() -> void:
 
 func prepare(tracks: Array[PackedStringArray]) -> void:
 	_tracks = tracks
+	_last_indices.resize(tracks.size())
+	for i in range(tracks.size()):
+		_last_indices[i] = 0
 	progress = 0.0
 
 func _draw() -> void:

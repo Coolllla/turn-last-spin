@@ -5,9 +5,22 @@ const Ink = preload("res://scripts/ui/editorial_ink.gd")
 
 @export var show_gain: bool = false
 var amount: int = -1
+var _roll_start: float = 0.0
+var _roll_target: float = 0.0
+var _last_whole: int = 0
+var _rolling_gain: bool = false
 var reading: float = 0.0:
 	set(value):
 		reading = value
+		if _rolling_gain:
+			var w := floori(value)
+			if w > _last_whole:
+				_last_whole = w
+				var span := maxf(1.0, _roll_target - _roll_start)
+				var ratio := clampf((value - _roll_start) / span, 0.0, 1.0)
+				var audio := get_node_or_null("/root/AudioManager")
+				if audio != null:
+					audio.play_coin_roll_tick(ratio)
 		queue_redraw()
 var _roll: Tween
 
@@ -19,9 +32,15 @@ func set_amount(value: int, animate_gain: bool, duration: float = 0.40) -> void:
 	var gaining := animate_gain and amount >= 0 and value > amount
 	amount = value
 	if gaining:
+		_roll_start = reading
+		_roll_target = float(value)
+		_last_whole = floori(reading)
+		_rolling_gain = true
 		_roll = create_tween()
 		_roll.tween_property(self, "reading", float(value), duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_roll.tween_callback(func() -> void: _rolling_gain = false)
 	else:
+		_rolling_gain = false
 		reading = float(value)
 
 func _draw() -> void:

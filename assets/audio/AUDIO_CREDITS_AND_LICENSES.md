@@ -22,7 +22,7 @@
 
 ## 3. 音效素材（SFX — 44.1kHz 16-bit WAV，已统一去刺耳 EQ 与响度）
 
-所有 `sfx/ui/`、`sfx/lobby/`、`sfx/card/`、`sfx/wheel/`、`sfx/special/` 下的 28 个 WAV 音效均由 **Kenney.nl** 官方免费 CC0 音效包裁剪、叠层与混音加工制成：
+所有 `sfx/ui/`、`sfx/lobby/`、`sfx/card/`、`sfx/wheel/`、`sfx/special/`、`sfx/reward/` 下的 45 个 WAV 音效均由 **Kenney.nl** 官方免费 CC0 音效包裁剪、叠层与混音加工制成：
 
 - **Kenney Casino Audio** (`https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips`) — **CC0 1.0**
 - **Kenney Interface Sounds** (`https://kenney.nl/assets/interface-sounds`) — **CC0 1.0**

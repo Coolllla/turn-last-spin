@@ -34,6 +34,8 @@ const SFX_SPEC := {
 	&"lobby_match_start": {"paths": ["res://assets/audio/sfx/lobby/sfx_lobby_match_start.wav"], "bus": BUS_SFX, "pitch_rand": 1.0, "vol_db": 0.5},
 	&"card_deal": {"paths": ["res://assets/audio/sfx/card/sfx_card_deal_01.wav", "res://assets/audio/sfx/card/sfx_card_deal_02.wav", "res://assets/audio/sfx/card/sfx_card_deal_03.wav"], "bus": BUS_SFX, "pitch_rand": 1.05, "vol_db": -1.0},
 	&"card_select": {"paths": ["res://assets/audio/sfx/card/sfx_card_select_01.wav", "res://assets/audio/sfx/card/sfx_card_select_02.wav"], "bus": BUS_SFX, "pitch_rand": 1.04, "vol_db": -1.0},
+	&"card_play_plus": {"paths": ["res://assets/audio/sfx/card/sfx_card_play_plus.wav"], "bus": BUS_SFX, "pitch_rand": 1.03, "vol_db": 0.0},
+	&"card_play_minus": {"paths": ["res://assets/audio/sfx/card/sfx_card_play_minus.wav"], "bus": BUS_SFX, "pitch_rand": 1.03, "vol_db": 0.0},
 	&"card_dir_plus": {"paths": ["res://assets/audio/sfx/card/sfx_card_dir_plus.wav"], "bus": BUS_SFX, "pitch_rand": 1.02, "vol_db": -0.5},
 	&"card_dir_minus": {"paths": ["res://assets/audio/sfx/card/sfx_card_dir_minus.wav"], "bus": BUS_SFX, "pitch_rand": 1.02, "vol_db": -0.5},
 	&"action_pass": {"paths": ["res://assets/audio/sfx/card/sfx_action_pass.wav"], "bus": BUS_SFX, "pitch_rand": 1.03, "vol_db": -0.5},
@@ -50,6 +52,12 @@ const SFX_SPEC := {
 	&"special_defense_block": {"paths": ["res://assets/audio/sfx/special/sfx_special_defense_block.wav"], "bus": BUS_SFX, "pitch_rand": 1.02, "vol_db": 1.0},
 	&"special_card_trigger": {"paths": ["res://assets/audio/sfx/special/sfx_special_card_trigger.wav"], "bus": BUS_SFX, "pitch_rand": 1.02, "vol_db": 0.5},
 	&"greed_coin_payout": {"paths": ["res://assets/audio/sfx/special/sfx_greed_coin_payout.wav"], "bus": BUS_SFX, "pitch_rand": 1.04, "vol_db": 0.0},
+	&"reel_open": {"paths": ["res://assets/audio/sfx/reward/sfx_reel_open.wav"], "bus": BUS_SFX, "pitch_rand": 1.02, "vol_db": -1.0},
+	&"reel_tick": {"paths": ["res://assets/audio/sfx/reward/sfx_reel_tick_01.wav", "res://assets/audio/sfx/reward/sfx_reel_tick_02.wav", "res://assets/audio/sfx/reward/sfx_reel_tick_03.wav"], "bus": BUS_SFX, "pitch_rand": 1.03, "vol_db": -1.5},
+	&"reel_stop": {"paths": ["res://assets/audio/sfx/reward/sfx_reel_stop.wav"], "bus": BUS_SFX, "pitch_rand": 1.02, "vol_db": 0.0},
+	&"reel_total_lock": {"paths": ["res://assets/audio/sfx/reward/sfx_reel_total_lock.wav"], "bus": BUS_SFX, "pitch_rand": 1.0, "vol_db": 0.5},
+	&"chip_fly": {"paths": ["res://assets/audio/sfx/reward/sfx_chip_fly_01.wav", "res://assets/audio/sfx/reward/sfx_chip_fly_02.wav"], "bus": BUS_SFX, "pitch_rand": 1.03, "vol_db": -1.0},
+	&"coin_roll_tick": {"paths": ["res://assets/audio/sfx/reward/sfx_coin_roll_tick.wav"], "bus": BUS_SFX, "pitch_rand": 1.03, "vol_db": -2.0},
 }
 
 var _sfx_streams: Dictionary = {}
@@ -76,6 +84,8 @@ var _bgm_duck_db: float = 0.0
 var _bgm_muffled: bool = false
 var _last_hover_msec: int = 0
 var _last_peg_msec: int = 0
+var _last_reel_tick_msec: int = 0
+var _last_coin_tick_msec: int = 0
 var _headless: bool = false
 
 
@@ -214,6 +224,60 @@ func play_card_deal_burst(count: int = 3) -> void:
 			var pitch: float = 1.0 + float(i) * 0.025
 			get_tree().create_timer(delay).timeout.connect(func() -> void:
 				play_sfx(&"card_deal", -1.0, pitch))
+
+
+func play_card_play(is_plus: bool, land_delay: float = 0.19) -> void:
+	if _headless:
+		return
+	play_sfx(&"card_play_plus" if is_plus else &"card_play_minus", 0.0, 1.0)
+	if land_delay > 0.0:
+		get_tree().create_timer(land_delay).timeout.connect(func() -> void:
+			play_sfx(&"action_lock", -1.0, 1.02 if is_plus else 0.97))
+
+
+func play_special_card_play(land_delay: float = 0.20) -> void:
+	if _headless:
+		return
+	play_sfx(&"special_card_trigger", 0.0, 1.0)
+	if land_delay > 0.0:
+		get_tree().create_timer(land_delay).timeout.connect(func() -> void:
+			play_sfx(&"action_lock", -1.0, 1.0))
+
+
+func play_reel_tick(progress_ratio: float = 0.5) -> void:
+	if _headless:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_reel_tick_msec < 34:
+		return
+	_last_reel_tick_msec = now
+	var pitch: float = lerpf(0.95, 1.12, clampf(progress_ratio, 0.0, 1.0))
+	play_sfx(&"reel_tick", 0.0, pitch)
+
+
+func play_chip_flight_burst(count: int = 5) -> void:
+	if _headless:
+		return
+	var capped: int = clampi(count, 1, 6)
+	for i in range(capped):
+		var delay: float = float(i) * 0.055
+		var pitch: float = 0.98 + float(i) * 0.045
+		if i == 0:
+			play_sfx(&"chip_fly", 0.0, pitch)
+		else:
+			get_tree().create_timer(delay).timeout.connect(func() -> void:
+				play_sfx(&"chip_fly", -0.8, pitch))
+
+
+func play_coin_roll_tick(progress_ratio: float = 0.5) -> void:
+	if _headless:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_coin_tick_msec < 40:
+		return
+	_last_coin_tick_msec = now
+	var pitch: float = lerpf(0.96, 1.16, clampf(progress_ratio, 0.0, 1.0))
+	play_sfx(&"coin_roll_tick", 0.0, pitch)
 
 
 func play_bgm(track_id: StringName, fade_seconds: float = 1.2) -> void:

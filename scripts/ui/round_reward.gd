@@ -26,6 +26,24 @@ var _flight: float = -1.0:
 		_flight = value
 		queue_redraw()
 
+func _ready() -> void:
+	for reel: Reel in [base_reel, rate, operator, steps_reel, share_reel, total]:
+		if reel != null:
+			reel.step_ticked.connect(_on_reel_ticked)
+
+func _audio() -> Node:
+	return get_node_or_null("/root/AudioManager")
+
+func _on_reel_ticked(ratio: float) -> void:
+	var audio := _audio()
+	if audio != null:
+		audio.play_reel_tick(ratio)
+
+func _play_reel_stop(pitch: float = 1.0) -> void:
+	var audio := _audio()
+	if audio != null:
+		audio.play_sfx(&"reel_stop", 0.0, pitch)
+
 func play(gain: int, result: Dictionary, destination: Control, player_id: int) -> void:
 	cancel()
 	_destination = destination
@@ -52,20 +70,37 @@ func play(gain: int, result: Dictionary, destination: Control, player_id: int) -
 		share_reel.prepare([_amount_track(inherited, "r", "+")])
 	total.prepare(_total_tracks(gain))
 	show()
+	var audio_open := _audio()
+	if audio_open != null:
+		audio_open.play_sfx(&"reel_open")
 
 	_sequence = create_tween()
 	_sequence.tween_interval(Timing.REWARD_INTRO_SECONDS)
 	if formula.visible:
 		_sequence.tween_property(rate, "progress", 1.0, Timing.REWARD_RATE_SECONDS)
+		_sequence.tween_callback(_play_reel_stop.bind(0.96))
 		_sequence.tween_property(operator, "progress", 1.0, Timing.REWARD_OPERATOR_SECONDS)
+		_sequence.tween_callback(_play_reel_stop.bind(1.04))
 		_sequence.tween_property(steps_reel, "progress", 1.0, Timing.REWARD_STEPS_SECONDS)
+		_sequence.tween_callback(_play_reel_stop.bind(1.10))
 	if base_box.visible:
 		_sequence.tween_property(base_reel, "progress", 1.0, Timing.REWARD_SHARE_SECONDS)
+		if not share.visible:
+			_sequence.tween_callback(_play_reel_stop.bind(1.12))
 	if share.visible:
 		var reveal := _sequence.parallel() if base_box.visible else _sequence
 		reveal.tween_property(share_reel, "progress", 1.0, Timing.REWARD_SHARE_SECONDS)
+		_sequence.tween_callback(_play_reel_stop.bind(1.14))
 	_sequence.tween_property(total, "progress", 1.0, Timing.REWARD_TOTAL_SECONDS)
+	_sequence.tween_callback(func() -> void:
+		var audio := _audio()
+		if audio != null:
+			audio.play_sfx(&"reel_total_lock"))
 	_sequence.tween_interval(Timing.REWARD_READ_SECONDS)
+	_sequence.tween_callback(func() -> void:
+		var audio := _audio()
+		if audio != null:
+			audio.play_chip_flight_burst(5))
 	_sequence.tween_property(self, "_flight", 1.0, Timing.REWARD_FLIGHT_SECONDS).from(0.0)
 	_sequence.parallel().tween_property(panel, "modulate:a", 0.0, 0.19)
 	_sequence.tween_callback(func() -> void:

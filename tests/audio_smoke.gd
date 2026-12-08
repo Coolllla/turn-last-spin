@@ -24,14 +24,14 @@ func _run() -> void:
 		quit(3)
 		return
 
-	# 2. Verify all 3 BGM, 3 Stinger, 27 SFX streams loaded
+	# 2. Verify all 3 BGM, 3 Stinger, 35 SFX streams loaded
 	var bgm_cnt: int = audio._bgm_streams.size()
 	var st_cnt: int = audio._stinger_streams.size()
 	var sfx_cnt: int = audio._sfx_streams.size()
-	print("AUDIO_CHECK buses=%d bgm=%d/3 stingers=%d/3 sfx=%d/27" % [
+	print("AUDIO_CHECK buses=%d bgm=%d/3 stingers=%d/3 sfx=%d/35" % [
 		AudioServer.bus_count, bgm_cnt, st_cnt, sfx_cnt
 	])
-	if bgm_cnt != 3 or st_cnt != 3 or sfx_cnt != 27:
+	if bgm_cnt != 3 or st_cnt != 3 or sfx_cnt != 35:
 		push_error("Audio streams incomplete!")
 		quit(4)
 		return
@@ -58,6 +58,22 @@ func _run() -> void:
 		quit(6)
 		return
 	wheel.free()
+
+	# 3b. Verify RewardReel step_ticked signal logic
+	var ReelScript = load("res://scripts/ui/reward_reel.gd")
+	var reel = ReelScript.new()
+	var tracks: Array[PackedStringArray] = [PackedStringArray(["", "1", "2", "3", "4", "5"])]
+	reel.prepare(tracks)
+	var reel_ticks: Array[float] = []
+	reel.step_ticked.connect(func(r: float) -> void: reel_ticks.append(r))
+	for i in range(1, 21):
+		reel.progress = float(i) / 20.0
+	print("REEL_TICK_CHECK ticks=%d" % reel_ticks.size())
+	reel.free()
+	if reel_ticks.size() < 4:
+		push_error("Expected RewardReel to emit ticks, got %d" % reel_ticks.size())
+		quit(7)
+		return
 
 	# 4. Verify volume persistence API & ducking/muffling don't crash
 	audio.set_master_level(5)
