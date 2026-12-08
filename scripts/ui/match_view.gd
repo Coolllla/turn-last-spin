@@ -11,6 +11,7 @@ const HandCard = preload("res://scripts/ui/hand_card.gd")
 const Rules = preload("res://scripts/core/game_rules.gd")
 const Ink = preload("res://scripts/ui/editorial_ink.gd")
 const TutorialOverlay = preload("res://scripts/ui/tutorial_overlay.gd")
+const GreedRankingOverlay = preload("res://scripts/ui/greed_ranking_overlay.gd")
 const DEAL_SECONDS := 0.68
 
 @onready var table: Control = $Table
@@ -64,6 +65,7 @@ var _initial_spin: bool = false
 var _animation: Tween
 var _announcement_animation: Tween
 var _tutorial_overlay: TutorialOverlay
+var _greed_ranking: GreedRankingOverlay
 
 func _ready() -> void:
 	reward.delivered.connect(_on_reward_delivered)
@@ -95,6 +97,10 @@ func _ready() -> void:
 		menu_requested.emit())
 	_tutorial_overlay.step_changed.connect(_refresh_tutorial)
 	add_child(_tutorial_overlay)
+	_greed_ranking = GreedRankingOverlay.new()
+	_greed_ranking.restart_requested.connect(func() -> void: restart_requested.emit())
+	_greed_ranking.menu_requested.connect(func() -> void: menu_requested.emit())
+	add_child(_greed_ranking)
 
 func set_entry_blend(amount: float) -> void:
 	wheel.self_modulate.a = amount
@@ -253,6 +259,7 @@ func _on_reward_delivered(gain: int) -> void:
 	_pending_gain -= gain
 	coins.set_amount(maxi(0, _wallet_balance - _pending_gain), true)
 	_present_reward()
+	_refresh_greed_ranking()
 	_refresh_tutorial()
 
 func reset() -> void:
@@ -281,6 +288,8 @@ func reset() -> void:
 	shop.reset()
 	if _tutorial_overlay != null:
 		_tutorial_overlay.reset_state()
+	if _greed_ranking != null:
+		_greed_ranking.hide_ranking()
 
 func _show_round_announcement(number: int, duration: float) -> void:
 	_hide_round_announcement()
@@ -471,6 +480,9 @@ func _update_wheel_seats(result: Dictionary) -> void:
 
 	_wheel_balances = balances_map.duplicate()
 	_wheel_hidden_counts = counts.duplicate()
+	wheel.game_mode = int(game.game_mode)
+	wheel.greed_pool = int(visible_state.get("greed_pool", 0))
+	wheel.greed_target = Rules.COIN_GOAL
 	wheel.seats = seats
 	wheel.local_player_id = game.local_id()
 	wheel.front_index = maxi(0, seats.find_custom(func(s: Dictionary) -> bool: return int(s["id"]) == game.local_id()))
@@ -618,7 +630,11 @@ func _render_hand() -> void:
 
 func _refresh_controls() -> void:
 	_update_status()
-	mode_badge.text = "♦ GREED" if game.game_mode == Rules.Mode.GREED else "♦ CLASSIC"
+	var is_greed: bool = game.game_mode == Rules.Mode.GREED
+	wheel.game_mode = int(game.game_mode)
+	wheel.greed_pool = int(game.public.get("greed_pool", 0))
+	mode_badge.text = "♦ GREED · 贪婪金库" if is_greed else "♦ CLASSIC · 经典裁决"
+	mode_badge.add_theme_color_override("font_color", Color("b58316") if is_greed else Ink.CRIMSON)
 	var can_act: bool = game.can_act() and not _initial_spin
 	var can_use_super: bool = game.can_use_super() and not _presenting_result
 	for child in hand_fan.get_children():
@@ -640,11 +656,14 @@ func _refresh_controls() -> void:
 	if _presenting_result:
 		primary_button.text = "结算中"
 		primary_button.disabled = true
+		if _greed_ranking != null:
+			_greed_ranking.hide_ranking()
 		_refresh_tutorial()
 		return
 
 	var ranking: Array = game.public.get("ranking", [])
-	ranking_panel.visible = not ranking.is_empty()
+	var show_greed_board: bool = is_greed and game.phase == "ended" and not ranking.is_empty()
+	ranking_panel.visible = not ranking.is_empty() and not show_greed_board
 	if ranking_panel.visible:
 		var lines := PackedStringArray(["♦ 最终排名" if game.phase == "ended" else "♦ 已达标退席"])
 		var balances: Dictionary = game.public.get("balances", {})
@@ -655,6 +674,7 @@ func _refresh_controls() -> void:
 				entry += "  %dr" % int(balances[id])
 			lines.append(entry)
 		ranking_label.text = "\n".join(lines)
+	_refresh_greed_ranking()
 
 	if is_local:
 		count_picker.select(count_picker.get_item_index(game.members.size()))
@@ -689,6 +709,38 @@ func _refresh_controls() -> void:
 				primary_button.text = "♦  返回房间"
 			primary_button.disabled = not (is_local or game.am_host())
 	_refresh_tutorial()
+
+func _refresh_greed_ranking() -> void:
+	if _greed_ranking == null or game == null:
+		return
+	var ranking: Array = game.public.get("ranking", [])
+	var reward_busy: bool = reward.visible or not _payouts.is_empty()
+	if game.game_mode != Rules.Mode.GREED or game.phase != "ended" or ranking.is_empty() or _presenting_result or reward_busy:
+		_greed_ranking.hide_ranking()
+		return
+	var balances: Dictionary = game.public.get("balances", {})
+	var entries: Array[Dictionary] = []
+	for id_var in ranking:
+		var id: int = int(id_var)
+		entries.append({
+			"id": id,
+			"name": game.name_for(id),
+			"balance": int(balances.get(id, 0))
+		})
+	var is_local: bool = game.role == "local"
+	var can_restart: bool = is_local or game.am_host()
+	var restart_label: String = "再来一局" if is_local else "返回房间"
+	var restart_tag: String = "PLAY AGAIN" if is_local else "LOBBY"
+	_greed_ranking.present_ranking(
+		entries,
+		game.local_id(),
+		Rules.COIN_GOAL,
+		can_restart,
+		restart_label,
+		restart_tag,
+		is_local and allow_menu,
+		"等待房主宣布返回房间…"
+	)
 
 func _refresh_tutorial() -> void:
 	if _tutorial_overlay == null or game == null:
